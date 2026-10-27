@@ -41,8 +41,8 @@ WRITE_SAFE_REGISTERS = {
     265,  # charge slot 9 end
     267,  # charge slot 10 start
     268,  # charge slot 10 end
-    242,  # charge slot 1 target SOC (app: "AC Charge 1 Upper SOC % Limit"; extended-slot models)
-    245,  # charge slot 2 target SOC (app: "AC Charge 2 Upper SOC % Limit"; extended-slot models)
+    # --- Charge slot 1–10 target SOCs (10-slot block, HR 242 + 3k) ---
+    *range(242, 270, 3),
     # --- Discharge slots 1–10 ---
     56,  # discharge slot 1 start
     57,  # discharge slot 1 end
@@ -64,8 +64,8 @@ WRITE_SAFE_REGISTERS = {
     295,  # discharge slot 9 end
     297,  # discharge slot 10 start
     298,  # discharge slot 10 end
-    272,  # discharge slot 1 target SOC (app: "DC Discharge 1 Lower SOC % Limit"; extended-slot models)
-    275,  # discharge slot 2 target SOC (app: "DC Discharge 2 Lower SOC % Limit"; extended-slot models)
+    # --- Discharge slot 1–10 target SOCs (10-slot block, HR 272 + 3k) ---
+    *range(272, 300, 3),
     # --- Battery mode and scheduling ---
     27,  # enable eco mode (app: "Enable Eco Mode")
     29,  # SOC force-adjust

@@ -256,15 +256,23 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
     "is_ems": frozenset({Model.EMS, Model.EMS_COMMERCIAL}),
     # Gateway models.
     "is_gateway": frozenset({Model.GATEWAY}),
-    # Models with per-slot SOC targets for slots 1-2 at HR242/245 (charge) and HR272/275
-    # (discharge), the GE app's "AC Charge n Upper SOC % Limit" / "DC Discharge n Lower SOC
-    # % Limit". All-in-One only: captures at ARM 612/620 show plausible values there, and
-    # the requesting user runs one (hass#319). Gated by model, not firmware, like every
-    # other AIO write; other AIO firmware revisions are an accepted, unevidenced gap. HV Gen3
-    # reads plausibly too (one capture) but its write surface is pinned to the
-    # single-phase set (#412); it, Gen4, Gen3 fw>302 and ALL_IN_ONE_HYBRID
-    # (three-phase-decoded) stay out until a write is confirmed on them.
-    "has_slot_target_soc": frozenset({Model.ALL_IN_ONE}),
+    # Models with per-slot target SOCs on the 10-slot block (HR 242 + 3k charge, HR 272 + 3k
+    # discharge; the GE app's "AC Charge n Upper SOC % Limit" / "DC Discharge n Lower SOC %
+    # Limit"): single-phase 10-slot models, and HYBRID_3PH / AC_3PH, where the async fork wrote
+    # them at the same addresses. HYBRID_GEN3 only above ARM fw 302, where it uses the 10-slot
+    # map (firmware gate below). Evidence: AIO captures at ARM 612/620 read plausible values
+    # (hass#319), and GivTCP writes all of these in the field through britkat1980's fork (#440).
+    # Not ALL_IN_ONE_HYBRID / AIO_COMMERCIAL, whose layout is in question (giv_tcp#621).
+    "has_slot_target_soc": frozenset(
+        {
+            Model.ALL_IN_ONE,
+            Model.HYBRID_GEN4,
+            Model.HYBRID_HV_GEN3,
+            Model.HYBRID_GEN3,
+            Model.HYBRID_3PH,
+            Model.AC_3PH,
+        }
+    ),
 }
 
 
@@ -283,12 +291,22 @@ _HYBRID_GEN3_PAUSE_FIRMWARE = range(316, 317)
 _HYBRID_GEN2_HR300_FIRMWARE = range(920, 921)
 
 # Capabilities that also need a known ARM firmware in range, per model; all others depend
-# on the model alone. A model in a gated capability's set but missing its row here fails
-# closed. Polling a bank the inverter doesn't answer fails every load_config().
-_CAPABILITY_FIRMWARE_GATES: dict[str, dict[Model, range]] = {
+# on the model alone. Within a gated capability a None row is model-level, and a model in
+# the capability's set but missing its row here fails closed. Polling a bank the inverter
+# doesn't answer fails every load_config().
+_CAPABILITY_FIRMWARE_GATES: dict[str, dict[Model, range | None]] = {
     "polls_hr300_for_pause": {
         Model.HYBRID_GEN2: _HYBRID_GEN2_HR300_FIRMWARE,
         Model.HYBRID_GEN3: _HYBRID_GEN3_PAUSE_FIRMWARE,
+    },
+    # None = model-level. Gen 3 has the 10-slot block only above fw 302 (has_extended_slots).
+    "has_slot_target_soc": {
+        Model.ALL_IN_ONE: None,
+        Model.HYBRID_GEN4: None,
+        Model.HYBRID_HV_GEN3: None,
+        Model.HYBRID_GEN3: range(303, 1 << 16),
+        Model.HYBRID_3PH: None,
+        Model.AC_3PH: None,
     },
 }
 
@@ -309,8 +327,10 @@ def has_capability(name: str, model: Model | None, arm_fw: int | None = None) ->
     gates = _CAPABILITY_FIRMWARE_GATES.get(name)
     if gates is None:
         return True
-    fw_range = gates.get(model)  # type: ignore[arg-type]  # model is not None here
-    return fw_range is not None and arm_fw is not None and arm_fw in fw_range
+    if model not in gates:
+        return False
+    fw_range = gates[model]  # type: ignore[index]  # model is not None here
+    return fw_range is None or (arm_fw is not None and arm_fw in fw_range)
 
 
 # Models using the extended 10-slot map (HR 240-299 for slots 3-10). Relocated from
@@ -493,17 +513,6 @@ WRITE_SAFE_EMS: frozenset[int] = frozenset(
     }
 )
 
-# Per-slot SOC targets for slots 1-2 (hass#319), gated on has_slot_target_soc: unioned
-# only for models with capture evidence, never for an undetected client or any other
-# single-phase model, whatever slot map a caller passes to the command.
-WRITE_SAFE_SLOT_TARGET_SOC: frozenset[int] = frozenset(
-    {
-        242,  # CHARGE_SLOT_1_TARGET_SOC
-        245,  # CHARGE_SLOT_2_TARGET_SOC
-        272,  # DISCHARGE_SLOT_1_TARGET_SOC
-        275,  # DISCHARGE_SLOT_2_TARGET_SOC
-    }
-)
 
 # HR(300-359) AC-output config-block writes, gated on has_ac_config_block rather than
 # the model class: only Model.AC / All-in-One accept them — never a DC-coupled hybrid
@@ -578,6 +587,10 @@ def battery_pause_write_registers(model: Model | None, arm_fw: int | None = None
 WRITE_SAFE_EXTENDED_CHARGE_SLOT_2: frozenset[int] = frozenset({243, 244})
 _LEGACY_CHARGE_SLOT_2: frozenset[int] = frozenset({31, 32})
 
+# Per-slot target SOCs of the 10-slot block (HR 242 + 3k charge, HR 272 + 3k discharge; see
+# model/slot_map.py). Admitted on the has_slot_target_soc models.
+WRITE_SAFE_SLOT_TARGETS: frozenset[int] = frozenset({*range(242, 270, 3), *range(272, 300, 3)})
+
 
 def write_safe_registers(model: Model | None, arm_fw: int | None = None) -> frozenset[int]:
     """Registers this model/firmware permits at the normal (non-installer) write tier.
@@ -610,6 +623,6 @@ def write_safe_registers(model: Model | None, arm_fw: int | None = None) -> froz
         safe = safe | WRITE_SAFE_AC_CONFIG
     if model is not None and has_extended_slots(model, arm_fw) and not has_capability("is_three_phase", model):
         safe = (safe - _LEGACY_CHARGE_SLOT_2) | WRITE_SAFE_EXTENDED_CHARGE_SLOT_2
-    if has_capability("has_slot_target_soc", model):
-        safe = safe | WRITE_SAFE_SLOT_TARGET_SOC
+    if has_capability("has_slot_target_soc", model, arm_fw):
+        safe = safe | WRITE_SAFE_SLOT_TARGETS
     return safe | battery_pause_write_registers(model, arm_fw)

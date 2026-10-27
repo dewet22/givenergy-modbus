@@ -26,7 +26,7 @@ from givenergy_modbus.client.commands import (
 from givenergy_modbus.model import TimeSlot, manifest
 from givenergy_modbus.model.battery import ExportPriority
 from givenergy_modbus.model.ems import Ems
-from givenergy_modbus.model.inverter import Model, SinglePhaseInverter
+from givenergy_modbus.model.inverter import SinglePhaseInverter
 from givenergy_modbus.model.inverter_threephase import ThreePhaseInverter
 from givenergy_modbus.model.manifest import WRITE_SAFE_THREE_PHASE, write_safe_registers
 from givenergy_modbus.model.register import HR
@@ -656,24 +656,27 @@ def test_slot_target_soc_refused_without_extended_slots(method):
 
 
 @pytest.mark.parametrize(
-    ("dtc", "arm_fw", "model"),
-    [
-        (0x8301, 100, Model.HYBRID_GEN4),
-        (0x8101, 100, Model.HYBRID_HV_GEN3),
-        (0x2003, 303, Model.HYBRID_GEN3),
-    ],
+    ("dtc", "arm_fw"),
+    [(0x8301, 100), (0x8101, 100), (0x2003, 303)],
 )
-@pytest.mark.parametrize("method", ["set_charge_slot_target_soc", "set_discharge_slot_target_soc"])
-def test_slot_target_soc_refused_on_extended_model_without_evidence(method, dtc, arm_fw, model):
-    """Extended-slot models without write evidence: the mixin refuses before a PDU exists.
+@pytest.mark.parametrize(
+    ("method", "register"), [("set_charge_slot_target_soc", 242), ("set_discharge_slot_target_soc", 272)]
+)
+def test_slot_target_soc_admitted_on_other_ten_slot_models(method, register, dtc, arm_fw):
+    """Gen 4, HV Gen 3 and Gen 3 above fw 302 share the 10-slot block (#440).
 
-    execute() skips Gate 1 and the PDU allowlist is model-agnostic, so the model check has
-    to live in the command too. Gen4 and HV Gen3 share the All-in-One's coarse HR(0) family,
-    so this also pins that the check resolves the specific model.
+    They share the All-in-One's coarse HR(0) family too, so this also pins that the mixin
+    resolves the specific model.
     """
     inverter = SinglePhaseInverter.from_register_cache(RegisterCache({HR(0): dtc, HR(21): arm_fw}))
     assert inverter.slot_map is EXTENDED_SLOTS
-    with pytest.raises(ValueError, match=f"not supported on {model.name}"):
+    assert getattr(inverter, method)(1, 80) == [WriteHoldingRegisterRequest(register, 80)]
+
+
+@pytest.mark.parametrize("method", ["set_charge_slot_target_soc", "set_discharge_slot_target_soc"])
+def test_slot_target_soc_refused_on_gen3_two_slot_firmware(method):
+    inverter = SinglePhaseInverter.from_register_cache(RegisterCache({HR(0): 0x2003, HR(21): 302}))
+    with pytest.raises(ValueError, match="not supported on HYBRID_GEN3"):
         getattr(inverter, method)(1, 80)
 
 
@@ -685,15 +688,15 @@ def test_slot_target_soc_allowed_on_all_in_one_dtc():
 
 
 @pytest.mark.parametrize("method", ["set_charge_slot_target_soc", "set_discharge_slot_target_soc"])
-def test_slot_target_soc_refused_on_three_phase(method):
-    """Three-phase equivalents are unverified: refused by the command and absent from the 3ph write gate."""
-    with pytest.raises(ValueError, match="not supported on"):
+def test_slot_target_soc_refused_on_undetected_three_phase(method):
+    """An undetected three-phase unit (no HR(0)) is refused by the command before a PDU exists."""
+    with pytest.raises(ValueError, match="not supported on undetected"):
         getattr(_three_phase(), method)(1, 80)
-    assert not {242, 245, 272, 275} & WRITE_SAFE_THREE_PHASE
+    assert not {242, 245, 272, 275} & WRITE_SAFE_THREE_PHASE  # granted only via has_slot_target_soc
 
 
 @pytest.mark.parametrize("fn", [commands.set_charge_slot_target_soc, commands.set_discharge_slot_target_soc])
-@pytest.mark.parametrize(("idx", "soc"), [(0, 50), (3, 50), (1, 3), (1, 0), (1, 101)])
+@pytest.mark.parametrize(("idx", "soc"), [(0, 50), (11, 50), (1, 3), (1, 0), (1, 101)])
 def test_slot_target_soc_bounds(fn, idx, soc):
     with pytest.raises(ValueError):
         fn(idx, soc, EXTENDED_SLOTS)

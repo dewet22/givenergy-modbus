@@ -73,8 +73,6 @@ Accessed via `Client.one_shot_command()`.  All registers below are in
 | 112 | `battery_discharge_limit` | Battery discharge power limit | 0–100 % of rated |
 | 114 | `battery_discharge_min_power_reserve` | Minimum discharge power reserve | 4–100 % |
 | 29 | `battery_calibration_stage` | SOC force-adjust | 0 (Stop), 1 (Start), 3 (Charge Only) |
-| 242 / 245 | `charge_target_soc_1` / `_2` | AC charge 1/2 upper SOC % limit | 4–100 %; All-in-One only (hass#319) |
-| 272 / 275 | `discharge_target_soc_1` / `_2` | DC discharge 1/2 lower SOC % limit | 4–100 %; All-in-One only (hass#319); slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified (#451) |
 
 ### Charge slots 1–10
 
@@ -91,6 +89,7 @@ Accessed via `Client.one_shot_command()`.  All registers below are in
 | 261 / 262 | `charge_slot_8_start` / `_end` | |
 | 264 / 265 | `charge_slot_9_start` / `_end` | |
 | 267 / 268 | `charge_slot_10_start` / `_end` | |
+| 242, 245, … 269 | `charge_target_soc_1` … `_10` | Per-slot target SOC (HR 242 + 3k), 4–100 %. 10-slot single-phase models and `HYBRID_3PH` / `AC_3PH` only |
 
 ### Discharge slots 1–10
 
@@ -106,6 +105,7 @@ Accessed via `Client.one_shot_command()`.  All registers below are in
 | 291 / 292 | `discharge_slot_8_start` / `_end` | |
 | 294 / 295 | `discharge_slot_9_start` / `_end` | |
 | 297 / 298 | `discharge_slot_10_start` / `_end` | |
+| 272, 275, … 299 | `discharge_target_soc_1` … `_10` | Per-slot target SOC (HR 272 + 3k), 4–100 %. 10-slot single-phase models and `HYBRID_3PH` / `AC_3PH` only; slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified (#451) |
 
 ### Battery mode and scheduling
 
@@ -116,7 +116,6 @@ Accessed via `Client.one_shot_command()`.  All registers below are in
 | 163 | `inverter_reboot` | Restart inverter | write 100; non-damaging |
 | 166 | `enable_rtc` | Real-time control | bool |
 | 199 | `enable_inverter_parallel_mode` | Enable parallel mode | bool |
-| 299 | `discharge_target_soc_10` | DC discharge 10 lower SOC % limit | 0–100 % |
 | 331 | `force_off_grid` | Force off-grid | bool; see note below |
 
 !!! note "HR331 — Force off-grid"

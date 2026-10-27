@@ -9,7 +9,7 @@ from givenergy_modbus.model.manifest import (
     WRITE_SAFE_BATTERY_PAUSE_SLOT,
     WRITE_SAFE_EMS,
     WRITE_SAFE_SINGLE_PHASE,
-    WRITE_SAFE_SLOT_TARGET_SOC,
+    WRITE_SAFE_SLOT_TARGETS,
     WRITE_SAFE_THREE_PHASE,
     battery_energy_source,
     battery_pause_write_registers,
@@ -445,7 +445,7 @@ def test_write_safe_registers_model_matrix():
     """
     assert write_safe_registers(Model.EMS) == WRITE_SAFE_EMS
     assert write_safe_registers(Model.EMS_COMMERCIAL) == WRITE_SAFE_EMS
-    assert write_safe_registers(Model.HYBRID_3PH) == WRITE_SAFE_THREE_PHASE
+    assert write_safe_registers(Model.HYBRID_3PH) == WRITE_SAFE_THREE_PHASE | WRITE_SAFE_SLOT_TARGETS
     assert write_safe_registers(Model.HYBRID_GEN1) == WRITE_SAFE_SINGLE_PHASE
     assert write_safe_registers(Model.AC) == WRITE_SAFE_SINGLE_PHASE | WRITE_SAFE_AC_CONFIG
     # ALL_IN_ONE is 10-slot: charge slot 2 is HR(243/244), not HR(31/32) (giv_tcp#619).
@@ -453,28 +453,32 @@ def test_write_safe_registers_model_matrix():
         (WRITE_SAFE_SINGLE_PHASE - {31, 32})
         | {243, 244}
         | WRITE_SAFE_AC_CONFIG
-        | WRITE_SAFE_SLOT_TARGET_SOC
+        | WRITE_SAFE_SLOT_TARGETS
         | WRITE_SAFE_BATTERY_PAUSE_MODE
         | WRITE_SAFE_BATTERY_PAUSE_SLOT
     )
 
 
-def test_write_safe_slot_target_soc_gated_to_evidence_models():
-    """HR242/245/272/275 (hass#319) reach Gate 1 only on models with capture evidence.
+def test_write_safe_slot_targets_gated_to_has_slot_target_soc_models():
+    """HR 242 + 3k / 272 + 3k reach Gate 1 only on has_slot_target_soc models (#440, hass#319).
 
-    Not via the universal single-phase set: an undetected client, a two-slot model, an
-    extended-slot model without SOC-target captures, or a three-phase model never gets them,
-    whatever slot map the caller passes to the command.
+    Not via the universal single-phase set: an undetected client, a two-slot model, Gen 3 on
+    its two-slot firmware, or a model whose layout is in question never gets them, whatever
+    slot map the caller passes to the command.
     """
-    assert WRITE_SAFE_SLOT_TARGET_SOC == frozenset({242, 245, 272, 275})
-    assert WRITE_SAFE_SLOT_TARGET_SOC.isdisjoint(WRITE_SAFE_SINGLE_PHASE | WRITE_SAFE_THREE_PHASE | WRITE_SAFE_EMS)
-    assert WRITE_SAFE_SLOT_TARGET_SOC <= write_safe_registers(Model.ALL_IN_ONE)
-    excluded = (
-        None, Model.HYBRID_GEN1, Model.HYBRID, Model.HYBRID_GEN2, Model.HYBRID_GEN3, Model.HYBRID_GEN4,
-        Model.HYBRID_HV_GEN3, Model.AC, Model.ALL_IN_ONE_HYBRID, Model.HYBRID_3PH, Model.AC_3PH, Model.EMS,
-    )  # fmt: skip
-    for model in excluded:
-        assert WRITE_SAFE_SLOT_TARGET_SOC.isdisjoint(write_safe_registers(model, 999)), model
+    assert WRITE_SAFE_SLOT_TARGETS == frozenset({*range(242, 270, 3), *range(272, 300, 3)})
+    assert WRITE_SAFE_SLOT_TARGETS.isdisjoint(WRITE_SAFE_SINGLE_PHASE | WRITE_SAFE_THREE_PHASE | WRITE_SAFE_EMS)
+    for model, arm_fw in (
+        (Model.ALL_IN_ONE, None), (Model.HYBRID_GEN4, None), (Model.HYBRID_HV_GEN3, None),
+        (Model.HYBRID_GEN3, 303), (Model.HYBRID_3PH, None), (Model.AC_3PH, None),
+    ):  # fmt: skip
+        assert WRITE_SAFE_SLOT_TARGETS <= write_safe_registers(model, arm_fw), model
+    for model, arm_fw in (
+        (None, 999), (Model.HYBRID_GEN1, 999), (Model.HYBRID, 999), (Model.HYBRID_GEN2, 999),
+        (Model.HYBRID_GEN3, 302), (Model.HYBRID_GEN3, None), (Model.AC, 999),
+        (Model.ALL_IN_ONE_HYBRID, 999), (Model.AIO_COMMERCIAL, 999), (Model.EMS, 999),
+    ):  # fmt: skip
+        assert WRITE_SAFE_SLOT_TARGETS.isdisjoint(write_safe_registers(model, arm_fw)), model
 
 
 def test_polls_hr300_for_pause_is_gen3_only():
@@ -505,7 +509,7 @@ def test_gen3_pause_read_and_write_gates_agree(arm_fw):
 def test_write_safe_registers_gen3_excludes_ac_output():
     # Gen 3 above fw 302 is 10-slot, so charge slot 2 is HR(243/244) either side of the gate.
     # Below the gate: the 10-slot base set only.
-    extended = (WRITE_SAFE_SINGLE_PHASE - {31, 32}) | {243, 244}
+    extended = (WRITE_SAFE_SINGLE_PHASE - {31, 32}) | {243, 244} | WRITE_SAFE_SLOT_TARGETS
     assert write_safe_registers(Model.HYBRID_GEN3, arm_fw=315) == extended
     # On the gate: pause registers only, no AC-output controls (HR311/313/314/317).
     assert write_safe_registers(Model.HYBRID_GEN3, arm_fw=316) == extended | {318, 319, 320}
@@ -518,7 +522,7 @@ def test_write_safe_registers_ac_3ph_no_ac_config_union():
     union (#295/#296; pinned behaviourally in test_client_write_safety.py too).
     """
     result = write_safe_registers(Model.AC_3PH)
-    assert result == WRITE_SAFE_THREE_PHASE
+    assert result == WRITE_SAFE_THREE_PHASE | WRITE_SAFE_SLOT_TARGETS
     for reg in (311, 313, 314, 317):
         assert reg not in result
 
@@ -536,8 +540,9 @@ def test_write_safe_registers_hybrid_hv_gen3_re_addresses_the_same_slot_controls
     hardware, which is the one failure mode in this file worth a dedicated fence.
     """
     result = write_safe_registers(Model.HYBRID_HV_GEN3)
-    # 10-slot: charge slot 2 moves from HR(31/32) to HR(243/244) (giv_tcp#619).
-    assert result == (WRITE_SAFE_SINGLE_PHASE - {31, 32}) | {243, 244}
+    # 10-slot: charge slot 2 moves from HR(31/32) to HR(243/244) (giv_tcp#619), plus the
+    # per-slot target SOCs (#440).
+    assert result == (WRITE_SAFE_SINGLE_PHASE - {31, 32}) | {243, 244} | WRITE_SAFE_SLOT_TARGETS
 
     # Not in has_ac_config_block, so no HR(300-359) union — it is a DC-coupled hybrid.
     assert not (result & WRITE_SAFE_AC_CONFIG)
@@ -637,6 +642,35 @@ def test_write_safe_matches_slot_map_charge_slot_2():
         allowed = write_safe_registers(model, arm_fw)
         assert pair <= allowed, (model, arm_fw, pair)
         assert not ({31, 32, 243, 244} - pair) & allowed, (model, arm_fw)
+
+
+@pytest.mark.parametrize(
+    ("model", "arm_fw", "admitted"),
+    [
+        (Model.ALL_IN_ONE, 620, True),
+        (Model.HYBRID_GEN4, None, True),
+        (Model.HYBRID_HV_GEN3, 500, True),
+        (Model.HYBRID_GEN3, 303, True),
+        (Model.HYBRID_3PH, None, True),
+        (Model.AC_3PH, None, True),
+        (Model.HYBRID_GEN3, 302, False),  # 2-slot firmware: single HR 116 target only
+        (Model.HYBRID_GEN1, 449, False),
+        (Model.HYBRID_GEN2, 920, False),
+        (Model.AC, 282, False),
+        (Model.ALL_IN_ONE_HYBRID, 999, False),  # layout in question (giv_tcp#621)
+        (Model.AIO_COMMERCIAL, 999, False),
+        (Model.GATEWAY, 14, False),
+        (Model.EMS, 1036, False),
+        (None, None, False),
+    ],
+)
+def test_slot_target_socs_follow_the_ten_slot_layout(model, arm_fw, admitted):
+    assert WRITE_SAFE_SLOT_TARGETS == frozenset({*range(242, 270, 3), *range(272, 300, 3)})
+    allowed = write_safe_registers(model, arm_fw)
+    if admitted:
+        assert WRITE_SAFE_SLOT_TARGETS <= allowed
+    else:
+        assert WRITE_SAFE_SLOT_TARGETS.isdisjoint(allowed)
 
 
 def test_write_safe_registers_undetected_falls_back_to_single_phase():
