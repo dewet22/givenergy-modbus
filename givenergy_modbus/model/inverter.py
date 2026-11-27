@@ -742,13 +742,14 @@ class SinglePhaseInverterRegisterGetter(RegisterGetter):
         "smart_load_slot_10": Def(C.timeslot, None, HR(572), HR(573)),
         #
         # Holding Registers, block 300-359 — AC-output config.
-        # Polled only when has_ac_config_block is set (AC-coupled and All-in-One
-        # models); DC-coupled/hybrid models time out on it and never poll it (#162),
-        # so every field below stays None there — same as battery_*_limit_ac (HR313/314).
+        # Polled when has_ac_config_block (AC-coupled and All-in-One models) or
+        # has_battery_pause (HYBRID_GEN3, firmware-gated) is set. Other models never poll
+        # it (HYBRID_GEN1 times out, #162), so every field below stays None there. On
+        # HYBRID_GEN3 the AC-output fields (HR311/313/314/317) decode but aren't writable.
         # See client.py load_config().
         #
         # Newly decoded installer-config registers (HR300-351) from the GivEnergy app v4.0.7,
-        # polled on AC/AIO via the HR(300,60) block. Enable/disable toggles decode via C.bool,
+        # polled via the HR(300,60) block. Enable/disable toggles decode via C.bool,
         # matching the 1/0 installer setters in commands.py; thresholds, modes, slopes and
         # limits decode as raw uint16 + None — scale/semantics are unconfirmed on live
         # hardware, but raw read-back still lets a consumer verify an installer write. HR301

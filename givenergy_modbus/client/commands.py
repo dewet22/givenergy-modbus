@@ -415,7 +415,7 @@ def set_battery_charge_limit(val: int) -> list[TransparentRequest]:
 
     Which pair is the live control depends on the battery-to-inverter ratio: on a DC hybrid the small
     pack (0.5C ~= 2.6 kW on a Gen1) is the tighter constraint, so HR(111/112) is the operative knob
-    (and HR(313/314) is absent on DC hybrids anyway); on an All-in-One the ~6 kW inverter is tighter,
+    (and HR(313/314) is not writable on DC hybrids anyway); on an All-in-One the ~6 kW inverter is tighter,
     so HR(313/314) is the live knob and HR(111/112) only bites when throttled well below inverter
     capacity. Field-confirmed in #302: sweeping HR(112) 50->100% during a discharge held output flat
     at ~2.66 kW (= 0.5C for that Gen1 pack, i.e. its 2600 W rating).

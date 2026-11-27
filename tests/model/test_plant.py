@@ -2295,9 +2295,25 @@ class TestPlantCapabilitiesProperties:
             assert self._caps(m).has_ac_config_block, f"{m} should have the AC config block"
 
     def test_has_ac_config_block_false(self):
-        """DC-coupled/hybrid models lack HR(300-359) and time out if polled for it (#162)."""
+        """DC-coupled/hybrid models don't get the AC config block; Gen 1 times out on it (#162)."""
         for m in (Model.HYBRID, Model.HYBRID_GEN1, Model.HYBRID_GEN3, Model.HYBRID_3PH, Model.EMS, Model.GATEWAY):
             assert not self._caps(m).has_ac_config_block, f"{m} should not have the AC config block"
+
+    @pytest.mark.parametrize(
+        ("arm_fw", "expected"), [(None, False), (302, False), (315, False), (316, True), (399, True), (400, False)]
+    )
+    def test_has_battery_pause_gen3_firmware(self, arm_fw, expected):
+        """Gen 3 is polled for pause state only on the firmware range with evidence (#446)."""
+        assert self._caps(Model.HYBRID_GEN3, arm_fw).has_battery_pause is expected
+
+    def test_has_battery_pause_restored_without_firmware(self):
+        """A payload persisted before arm_firmware_version existed must not poll the bank."""
+        from givenergy_modbus.model.plant import PlantCapabilities
+
+        payload = self._caps(Model.HYBRID_GEN3, 316).to_dict()
+        assert PlantCapabilities.from_dict(payload).has_battery_pause
+        del payload["arm_firmware_version"]
+        assert not PlantCapabilities.from_dict(payload).has_battery_pause
 
     def test_has_smart_load_block_empty_for_all_models(self):
         """No model carries a confirmed readable HR(540-599) Smart Load block yet (#179).

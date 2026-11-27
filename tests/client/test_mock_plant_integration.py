@@ -9,12 +9,16 @@ can't cover.
 
 import re
 from collections.abc import AsyncIterator
+from datetime import time
 from pathlib import Path
 
 import pytest
 
 from givenergy_modbus.client.client import Client
-from givenergy_modbus.exceptions import RefreshPartiallySucceeded
+from givenergy_modbus.client.commands import set_battery_pause_mode, set_pause_slot
+from givenergy_modbus.exceptions import InvalidPduState, RefreshPartiallySucceeded
+from givenergy_modbus.model import TimeSlot
+from givenergy_modbus.model.battery import BatteryPauseMode
 from givenergy_modbus.model.devices import DeviceType
 from givenergy_modbus.model.inverter import Model
 from givenergy_modbus.model.register import HR
@@ -89,6 +93,44 @@ async def test_detect_and_refresh_hybrid_gen1():
         assert caps.inverter_address == 0x11
         plant = await client.refresh(timeout=1.0, retries=0)
         assert plant.capabilities.device_type is Model.HYBRID_GEN1
+
+
+@pytest.mark.timeout(30)
+@pytest.mark.parametrize(("arm_fw", "supported"), [(315, False), (316, True)])
+async def test_hybrid_gen3_battery_pause(arm_fw, supported):
+    """Gen 3 battery pause end to end: detect → load_config → gated writes (#446).
+
+    There is no Gen 3 capture, so this reuses the Gen 1 one with the ARM firmware and
+    HR(240-359) overridden. Below fw 316 the bank is left absent: load_config() must
+    still succeed, because it doesn't ask for it.
+    """
+    mock = MockPlant.from_capture(_CAPTURES / "hybrid_2_bat_a/hybrid_gen1_arm449_0x11_poll_10min.log")
+    regs = mock.devices[0x11]
+    regs[HR(21)] = arm_fw
+    regs.update({HR(r): 0 for r in range(240, 360 if supported else 300)})
+    if supported:
+        regs.update({HR(318): 2, HR(319): 1, HR(320): 2358})
+    client, _, _ = await _connected_client(mock)
+    try:
+        caps = await client.detect(**_DETECT)
+        assert caps.device_type is Model.HYBRID_GEN3
+        inverter = (await client.load_config(timeout=1.0, retries=0)).inverter
+        slot = TimeSlot(time(0, 1), time(23, 58))
+        assert inverter.battery_pause_mode == (BatteryPauseMode.PAUSE_DISCHARGE if supported else None)
+        assert inverter.battery_pause_slot_1 == (slot if supported else None)
+
+        for requests in (set_battery_pause_mode(BatteryPauseMode.DISABLED), set_pause_slot(slot)):
+            if supported:
+                await client.one_shot_command(requests, dry_run=True)  # must not raise
+            else:
+                with pytest.raises(InvalidPduState):
+                    await client.one_shot_command(requests, dry_run=True)
+        for reg in (311, 313, 314, 317):  # AC-output controls: never writable on a DC hybrid
+            with pytest.raises(InvalidPduState):
+                await client.one_shot_command([WriteHoldingRegisterRequest(reg, 1)], dry_run=True)
+    finally:
+        await client.close()
+        await mock.aclose()
 
 
 @pytest.mark.timeout(30)

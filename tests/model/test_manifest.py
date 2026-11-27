@@ -321,6 +321,7 @@ def test_load_config_ranges_exact_values():
         "has_hv_cabinet_block": [RegisterRange("HR", 499, 12)],
         "has_peak_shaving_block": [RegisterRange("HR", 20000, 52)],
         "has_ac_config_block": [RegisterRange("HR", 300, 60)],
+        "has_battery_pause": [RegisterRange("HR", 300, 60)],
         "is_ems": [RegisterRange("HR", 2040, 36)],
     }
 
@@ -467,6 +468,37 @@ def test_write_safe_slot_target_soc_gated_to_evidence_models():
         assert WRITE_SAFE_SLOT_TARGET_SOC.isdisjoint(write_safe_registers(model, 999)), model
 
 
+def test_has_battery_pause_is_gen3_only():
+    assert {m for m in Model if has_capability("has_battery_pause", m, 316)} == {Model.HYBRID_GEN3}
+
+
+def test_battery_pause_writable_models_at_gen3_firmware():
+    """The Gen 3 firmware range must not leak to other models, e.g. HYBRID_HV_GEN3 on 3xx."""
+    assert {m for m in Model if battery_pause_write_registers(m, 316)} == {
+        Model.ALL_IN_ONE,
+        Model.AC,
+        Model.HYBRID_GEN1,
+        Model.HYBRID_GEN3,
+    }
+
+
+@pytest.mark.parametrize("arm_fw", [None, 300, 315, 316, 399, 400])
+def test_gen3_pause_read_and_write_gates_agree(arm_fw):
+    """Never poll pause state the user can't write, nor accept writes that can't be read back."""
+    from givenergy_modbus.model.manifest import LOAD_CONFIG_RANGES, gated_ranges
+
+    readable = has_capability("has_battery_pause", Model.HYBRID_GEN3, arm_fw)
+    assert readable is bool(battery_pause_write_registers(Model.HYBRID_GEN3, arm_fw))
+    assert readable is bool(gated_ranges(LOAD_CONFIG_RANGES, Model.HYBRID_GEN3, arm_fw))
+
+
+def test_write_safe_registers_gen3_excludes_ac_output():
+    # Below the gate: nothing beyond the single-phase base set.
+    assert write_safe_registers(Model.HYBRID_GEN3, arm_fw=315) == WRITE_SAFE_SINGLE_PHASE
+    # On the gate: pause registers only, no AC-output controls (HR311/313/314/317).
+    assert write_safe_registers(Model.HYBRID_GEN3, arm_fw=316) == WRITE_SAFE_SINGLE_PHASE | {318, 319, 320}
+
+
 def test_write_safe_registers_ac_3ph_no_ac_config_union():
     """The load-bearing guard: AC_3PH HAS has_ac_config_block but is three-phase.
 
@@ -592,12 +624,18 @@ def test_battery_pause_registers_are_in_no_base_set():
         # Capped: resolve_model() files unknown "20" lineages under GEN1, so fail closed.
         (Model.HYBRID_GEN1, 500, set()),
         (Model.HYBRID_GEN1, 1050, set()),
+        # Gen 3 hybrid: mode + slot, from ARM fw 316 (#446) to the end of the 3xx line.
+        (Model.HYBRID_GEN3, 302, set()),
+        (Model.HYBRID_GEN3, 315, set()),
+        (Model.HYBRID_GEN3, 316, {318, 319, 320}),
+        (Model.HYBRID_GEN3, 399, {318, 319, 320}),
+        (Model.HYBRID_GEN3, 400, set()),
         # Firmware unknown on a gated model fails closed.
         (Model.AC, None, set()),
         (Model.HYBRID_GEN1, None, set()),
+        (Model.HYBRID_GEN3, None, set()),
         # No evidence yet, or no pause function at all.
         (Model.HYBRID_GEN2, 999, set()),
-        (Model.HYBRID_GEN3, 999, set()),
         (Model.HYBRID_HV_GEN3, 999, set()),
         (Model.GATEWAY, 999, set()),
         (Model.AC_3PH, 999, set()),
