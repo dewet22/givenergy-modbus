@@ -543,7 +543,7 @@ dev = [
     { name = "ipython", specifier = ">=9.0.0,<10" },
     { name = "pip", specifier = ">=26.0.0,<27" },
     { name = "pyyaml", specifier = ">=6.0.2" },
-    { name = "twine", specifier = ">=6.0.0,<7" },
+    { name = "twine", specifier = ">=6.0.0,<8" },
     { name = "virtualenv", specifier = ">=21.0.0,<22" },
 ]
 docs = [
