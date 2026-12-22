@@ -1233,6 +1233,10 @@ than directly on <code>Plant</code>:</p>
 <td><code>plant.inverter</code>, <code>plant.gateway</code>, <code>plant.ems</code>, <code>plant.batteries</code>, <code>plant.meters</code>, <code>plant.register_caches</code></td>
 <td>unchanged</td>
 </tr>
+<tr>
+<td><code>plant.ems</code> IR(0-59) energy fields</td>
+<td>same names for <code>e_inverter_out_total</code>, <code>e_inverter_in_total</code>, <code>e_grid_out_total</code> (export), <code>e_grid_in_total</code> (import), <code>e_grid_out_day</code>, <code>e_grid_in_day</code>, <code>e_inverter_in_day</code> and <code>p_inverter_active</code>; <code>e_inverter_out_today</code> → <code>e_inverter_out_day</code>. <strong>Generation changed:</strong> the fork's <code>e_generation_day</code> / <code>e_generation_total</code> read IR(44) / IR(45-46), which duplicate inverter out; they now read the generation meters (IR(17)+IR(19), IR(11-12)). <code>e_active_generation_total</code> is generation power in W, not an energy — use <code>p_generation</code></td>
+</tr>
 </tbody>
 </table>
 <p><code>plant.capabilities</code> also exposes convenience predicates the fork lacked

@@ -390,6 +390,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Basic example">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#device-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Device identity
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -469,6 +486,17 @@
     <span class="md-ellipsis">
       
         EMS command API
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gateway-writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gateway writes
       
     </span>
   </a>
@@ -1073,6 +1101,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Basic example">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#device-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Device identity
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -1152,6 +1197,17 @@
     <span class="md-ellipsis">
       
         EMS command API
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gateway-writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gateway writes
       
     </span>
   </a>
@@ -1387,7 +1443,7 @@ attribute renames.</p>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">commands</span><span class="o">.</span><span class="n">set_mode_dynamic</span><span class="p">())</span>
 
     <span class="nb">print</span><span class="p">(</span><span class="n">plant</span><span class="o">.</span><span class="n">inverter_serial_number</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>                 <span class="c1"># e.g. Model.HYBRID</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>                 <span class="c1"># coarse family, e.g. Model.HYBRID</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">enable_charge_target</span><span class="p">)</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">charge_slot_1</span><span class="p">)</span>         <span class="c1"># TimeSlot instance</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">slot_map</span><span class="p">)</span>              <span class="c1"># SlotMap for this model</span>
@@ -1400,6 +1456,24 @@ attribute renames.</p>
 
 <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </code></pre></div>
+<h4 id="device-identity">Device identity<a class="headerlink" href="#device-identity" title="Permanent link">&para;</a></h4>
+<p><code>plant.identity</code> describes the plant's root device — inverter, Gateway or EMS — from the
+HR(0-59) bank every GivEnergy device answers, so it works the same whatever is at the
+dongle:</p>
+<div class="highlight"><pre><span></span><code><span class="n">ident</span> <span class="o">=</span> <span class="n">plant</span><span class="o">.</span><span class="n">identity</span>                      <span class="c1"># None until HR(0) has been read</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ident</span><span class="o">.</span><span class="n">serial_number</span><span class="p">,</span> <span class="n">ident</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>     <span class="c1"># e.g. "SA2114G000", Model.HYBRID_GEN1</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ident</span><span class="o">.</span><span class="n">device_type_code</span><span class="p">)</span>               <span class="c1"># HR(0) as hex, e.g. "2001"</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ident</span><span class="o">.</span><span class="n">firmware_version</span><span class="p">)</span>               <span class="c1"># e.g. "D0.449-A0.449"</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ident</span><span class="o">.</span><span class="n">system_time</span><span class="p">)</span>
+</code></pre></div>
+<p><code>ident.model</code> is the specific model <code>detect()</code> resolves. <code>plant.inverter.model</code> is only
+the coarse family from the first DTC digit (e.g. <code>Model.HYBRID</code>, or <code>Model.ALL_IN_ONE</code>
+for an HV Gen 3 with DTC 0x8102), kept for backward compatibility; use
+<code>plant.inverter.resolved_model</code> for the specific model there. <code>plant.ems</code> and
+<code>plant.gateway</code> also carry <code>serial_number</code>, <code>device_type_code</code>, <code>model</code> (coarse),
+<code>arm_firmware_version</code>, <code>dsp_firmware_version</code>, <code>firmware_version</code> and <code>system_time</code>.
+On three-phase units the firmware fields come from IR(1325)/IR(1327), so they are <code>None</code>
+until the first <code>refresh()</code>.</p>
 <h3 id="polling-the-plant">Polling the plant<a class="headerlink" href="#polling-the-plant" title="Permanent link">&para;</a></h3>
 <p>Run <code>detect()</code> once after connecting, then drive your own poll loop over the
 primitives: <code>load_config()</code> reads the HR configuration banks, <code>refresh()</code> reads
@@ -1437,6 +1511,13 @@ distinguish can catch that.</p>
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SOC: </span><span class="si">{</span><span class="n">plant</span><span class="o">.</span><span class="n">batteries</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">soc</span><span class="si">}</span><span class="s2">%"</span><span class="p">)</span>
         <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">15</span><span class="p">)</span>
 </code></pre></div>
+<p>On the first poll after connecting, each LV battery pack can read as unknown
+(<code>Battery.is_valid()</code> is False): its first bank is held until the next poll confirms
+it, so a corrupted read can't become the baseline. Use <code>plant.battery_pending(address)</code>
+(or <code>plant.pending_battery_addresses()</code>) to tell that apart from a missing or failed
+pack — show "waiting for confirmation" rather than an error. It normally clears on the
+next poll. It only reports a recent held reading, not that another poll is scheduled, so
+pair it with your own polling or detection status if you need to know that.</p>
 <blockquote>
 <p><code>Client.watch_plant()</code> and <code>Client.refresh_plant()</code> are deprecated and will be
 removed in 3.0 — own the loop as above. They now also propagate
@@ -1521,6 +1602,29 @@ when other clients (GivTCP, the vendor app, Predbat) poll the same unit, a tight
 loses the race and produces spurious "register read failed" timeouts even though the
 device is responsive (#132). If you own the bus exclusively and want genuine failures
 surfaced faster, pass a tighter <code>timeout</code>/<code>retries</code>.</p>
+<p><code>one_shot_command</code> defaults to <code>timeout=1.5, retries=0</code> for a different reason: <strong>a retried
+write can reach the inverter twice</strong>. A timeout doesn't mean the write failed — on a busy
+bus the inverter often applies it and replies late. A reply that arrives after its attempt
+timed out is dropped, so the retry goes on the wire anyway; the client only skips the
+resend if the reply lands while the retry is still queued.</p>
+<ul>
+<li>Writes that <strong>set a value</strong> — modes, slots, targets, limits, enables, the system time —
+  are safe to retry: a second delivery writes the same value. On a contended bus, a budget
+  such as <code>timeout=3.0, retries=2</code> avoids spurious write failures straight after a
+  <code>load_config()</code>. That holds as long as you don't send a newer value for the same setting
+  while an earlier write may still be retrying: a late retry would put the older value back.
+  Await one write before sending the next to the same setting.</li>
+<li><strong>Action commands</strong> — <code>set_inverter_reboot()</code> and <code>set_calibrate_battery_soc()</code> — should
+  keep <code>retries=0</code>, because a second delivery repeats the action. Send them in their own
+  <code>one_shot_command</code> call so a retry budget meant for value writes doesn't apply to them.
+  The installer-tier resets go through <code>installer_command()</code>, whose default is already
+  <code>retries=0</code>; keep it that way.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="c1"># Value writes on a shared bus: retry generously.</span>
+<span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">commands</span><span class="o">.</span><span class="n">set_charge_target_soc</span><span class="p">(</span><span class="mi">80</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">retries</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="c1"># An action: one attempt only.</span>
+<span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">commands</span><span class="o">.</span><span class="n">set_inverter_reboot</span><span class="p">())</span>
+</code></pre></div>
 <p>The retry delay exists because some inverters exhibit multi-second silent windows where
 they stop responding to anything; firing the retry immediately tends to land it inside
 the same window, accomplishing nothing. The 0.5s default matches what GivTCP independently
@@ -1586,11 +1690,11 @@ interactive command, pass <code>retry_delay=0</code>.</p>
 <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">inverter</span><span class="o">.</span><span class="n">set_charge_slot</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">my_timeslot</span><span class="p">))</span>
 </code></pre></div>
 <p>The inverter knows its own <code>slot_map</code>, so slot setters don't need it threaded through. The base <code>_InverterCommands</code> mixin is composed onto both <code>SinglePhaseInverter</code> and <code>ThreePhaseInverter</code>; <code>_ThreePhaseCommands</code> (also composed onto <code>ThreePhaseInverter</code>) overrides the methods where single-phase and three-phase register addresses differ.</p>
-<p>Three-phase inverters additionally carry the <code>_ThreePhaseCommands</code> mixin (marker: ✦ three-phase), so <code>set_ac_charge</code>, <code>set_force_charge</code>, <code>set_force_discharge</code>, and <code>set_battery_reserve_soc</code> are reachable as instance methods on <code>ThreePhaseInverter</code> only:</p>
+<p>Three-phase inverters additionally carry the <code>_ThreePhaseCommands</code> mixin (marker: ✦ three-phase), so <code>set_ac_charge</code>, <code>set_force_charge</code>, <code>set_force_discharge</code>, <code>set_battery_reserve_soc</code>, <code>set_battery_charge_limit_ac</code> and <code>set_battery_discharge_limit_ac</code> (HR 1110 / 1108) are reachable as instance methods on <code>ThreePhaseInverter</code> only:</p>
 <div class="highlight"><pre><span></span><code><span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">inverter</span><span class="p">,</span> <span class="n">ThreePhaseInverter</span><span class="p">):</span>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">inverter</span><span class="o">.</span><span class="n">set_force_charge</span><span class="p">(</span><span class="kc">True</span><span class="p">))</span>
 </code></pre></div>
-<p>AC-limit commands (<code>set_battery_*_limit_ac</code>) and pause-mode commands (<code>set_battery_pause_mode</code>, <code>set_pause_slot_*</code>) remain on <code>commands.*</code> only rather than mixin methods, because which models accept them depends on model and firmware rather than inverter class (see <a href="https://github.com/dewet22/givenergy-modbus/issues/75">#75</a>).</p>
+<p>Single-phase AC-limit commands (<code>set_battery_*_limit_ac</code>, HR 313/314) and pause-mode commands (<code>set_battery_pause_mode</code>, <code>set_pause_slot_*</code>) remain on <code>commands.*</code> only rather than mixin methods, because which models accept them depends on model and firmware rather than inverter class (see <a href="https://github.com/dewet22/givenergy-modbus/issues/75">#75</a>).</p>
 <p><code>one_shot_command()</code> gates the pause registers by model <strong>and ARM firmware</strong> — the first firmware-gated write. Pause mode (HR 318) is accepted on the All-in-One, on AC from ARM firmware 200, on the Gen 1 hybrid on ARM firmware 187–499, on the Gen 2 hybrid, and on the Gen 3 hybrid on ARM firmware 316; the pause slot (HR 319/320) only on the All-in-One, the Gen 2 hybrid and the Gen 3 hybrid (same firmware). A gated model whose firmware is unknown (<code>PlantCapabilities.arm_firmware_version</code> is <code>None</code>, e.g. capabilities restored from an older persisted payload) is rejected — re-run <code>detect()</code> to populate it. Other models reject these writes until there is evidence they accept them.</p>
 <h3 id="ems-command-api">EMS command API<a class="headerlink" href="#ems-command-api" title="Permanent link">&para;</a></h3>
 <p>EMS commands target the EMS plant controller — a peer device of the inverter, not the inverter itself — so they live on the <code>Ems</code> instance returned by <code>plant.ems</code> rather than on <code>plant.inverter</code>:</p>
@@ -1601,6 +1705,25 @@ interactive command, pass <code>retry_delay=0</code>.</p>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">ems</span><span class="o">.</span><span class="n">set_export_slot</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">my_timeslot</span><span class="p">))</span>
 </code></pre></div>
 <p>EMS slots use a fixed three-slot layout at HR(2044–2071) — there's no <code>slot_map</code> parameter. EMS commands are tagged ▣ ems in the tables below.</p>
+<h3 id="gateway-writes">Gateway writes<a class="headerlink" href="#gateway-writes" title="Permanent link">&para;</a></h3>
+<p>A Gateway controls the All-in-Ones behind it through an inverter-shaped holding-register
+bank at device 0x11, so it has no command methods of its own: <code>plant.gateway</code> is the
+read-only Gateway page (IR 1600+), and writes go through <code>plant.inverter</code>, which is a
+<code>SinglePhaseInverter</code> on a Gateway plant.</p>
+<div class="highlight"><pre><span></span><code><span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">set_enable_discharge</span><span class="p">(</span><span class="kc">True</span><span class="p">))</span>
+<span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">commands</span><span class="o">.</span><span class="n">set_battery_charge_limit_ac</span><span class="p">(</span><span class="mi">60</span><span class="p">))</span>  <span class="c1"># HR 313: the Gateway's charge rate</span>
+</code></pre></div>
+<p><code>one_shot_command</code> admits the single-phase controls on a Gateway (as it always has) plus,
+on firmware GAAA0014, its charge/discharge rate, HR 313/314 (<code>plant.inverter.battery_charge_limit_ac</code> /
+<code>battery_discharge_limit_ac</code>, read by <code>load_config()</code>; <code>PlantCapabilities.has_gateway_rate_registers</code>).
+That's the only firmware confirmed so far; on others the pair is neither read nor
+writable until an owner confirms it. HR 111/112 read 0 on a Gateway, so use the HR 313/314
+pair for its rate. The other HR(300-359) controls (export priority, EPS) are refused:
+there's no Gateway evidence for them yet.</p>
+<p>On firmware GAAA0014 the Gateway uses the 10-slot map (<code>plant.inverter.slot_map</code> is
+<code>EXTENDED_SLOTS</code>), so it has charge/discharge slots 1–10, charge slot 2 at HR 243/244, and
+per-slot target SOCs (<code>set_charge_slot_target_soc</code> / <code>set_discharge_slot_target_soc</code>). On other
+or unknown firmware it keeps the 2-slot map until an owner confirms the 10-slot block there.</p>
 <h3 id="available-commands">Available commands<a class="headerlink" href="#available-commands" title="Permanent link">&para;</a></h3>
 <p>All commands live in <code>givenergy_modbus.client.commands</code> and return
 <code>list[TransparentRequest]</code> for passing to <code>one_shot_command</code> or <code>execute</code>. The
@@ -1674,6 +1797,16 @@ case-by-case.</p>
 <td></td>
 </tr>
 <tr>
+<td><code>set_enable_charge_target(enabled)</code></td>
+<td>Turn the charge target on or off (HR 20) without writing the target SOC or the charge enable</td>
+<td></td>
+</tr>
+<tr>
+<td><code>enable_charge_target()</code></td>
+<td>Shorthand for <code>set_enable_charge_target(True)</code>, the counterpart of <code>disable_charge_target()</code>. On an inverter object <code>enable_charge_target</code> is the decoded HR 20 value, so use <code>set_enable_charge_target(True)</code> there</td>
+<td>⛔ commands-only</td>
+</tr>
+<tr>
 <td><code>set_enable_charge(enabled)</code></td>
 <td>Enable or disable charging</td>
 <td></td>
@@ -1687,6 +1820,11 @@ case-by-case.</p>
 <td><code>set_battery_charge_limit_ac(val)</code></td>
 <td>AC charge power limit (1–100%; 0 errors on hardware)</td>
 <td>⛔ commands-only</td>
+</tr>
+<tr>
+<td><code>set_battery_charge_limit_ac(val)</code></td>
+<td>Three-phase charge power rate (1–100%): HR 1110, the three-phase home of HR 313. Accepted on <code>HYBRID_3PH</code> / <code>AC_3PH</code> only</td>
+<td>✦ three-phase</td>
 </tr>
 <tr>
 <td><code>set_shallow_charge(val)</code></td>
@@ -1719,6 +1857,11 @@ case-by-case.</p>
 <td><code>set_battery_discharge_limit_ac(val)</code></td>
 <td>AC discharge power limit (1–100%; 0 errors on hardware)</td>
 <td>⛔ commands-only</td>
+</tr>
+<tr>
+<td><code>set_battery_discharge_limit_ac(val)</code></td>
+<td>Three-phase discharge power rate (1–100%): HR 1108, the three-phase home of HR 314. Accepted on <code>HYBRID_3PH</code> / <code>AC_3PH</code> only</td>
+<td>✦ three-phase</td>
 </tr>
 <tr>
 <td><code>set_battery_soc_reserve(val)</code></td>
@@ -1784,12 +1927,12 @@ case-by-case.</p>
 </tr>
 <tr>
 <td><code>set_charge_slot_target_soc(idx, soc, slot_map)</code></td>
-<td>SOC (4–100%) at which charge slot <code>idx</code> (1–2) stops; All-in-One only (HR 242/245)</td>
+<td>Target SOC (4–100%) of charge slot <code>idx</code> — 10-slot models and <code>HYBRID_3PH</code>/<code>AC_3PH</code> (HR 242 + 3(idx−1)); 2-slot models use <code>set_charge_target_soc</code></td>
 <td></td>
 </tr>
 <tr>
 <td><code>set_discharge_slot_target_soc(idx, soc, slot_map)</code></td>
-<td>SOC (4–100%) at which discharge slot <code>idx</code> (1–2) stops; All-in-One only (HR 272/275); slot 2's governing time window unverified (#451)</td>
+<td>Target SOC (4–100%) of discharge slot <code>idx</code> — 10-slot models and <code>HYBRID_3PH</code>/<code>AC_3PH</code> (HR 272 + 3(idx−1)); slot 2's governing time window unverified (#451)</td>
 <td></td>
 </tr>
 <tr>
@@ -1905,6 +2048,11 @@ case-by-case.</p>
 <tr>
 <td><code>set_ems_export_power_limit(watts)</code></td>
 <td>EMS plant export power limit (watts)</td>
+<td>▣ ems</td>
+</tr>
+<tr>
+<td><code>set_car_charge_boost(watts)</code></td>
+<td>EMS car charge boost, HR 2073 (0–22000 W; read back as <code>car_charge_boost</code>)</td>
 <td>▣ ems</td>
 </tr>
 </tbody>
@@ -2050,7 +2198,7 @@ unit digits zeroed — the same scheme as the capture-frame redaction below), an
 <code>plant.redact()</code> redacts the whole plant. Combine with the serialisers above for a
 share-safe export.</p>
 <h3 id="capturing-frames-for-bug-reports">Capturing frames for bug reports<a class="headerlink" href="#capturing-frames-for-bug-reports" title="Permanent link">&para;</a></h3>
-<p><code>Client.capture_frames(sink, duration=60.0)</code> tees raw TX/RX bytes to a caller-supplied sink callable while the normal refresh loop continues — useful when a bug report needs to include the actual wire bytes. Inverter and dongle serial numbers are redacted by the library before the sink is invoked: only the digits are zeroed; the prefix and model letter survive because they carry diagnostic signal.</p>
+<p><code>Client.capture_frames(sink, duration=60.0)</code> tees raw TX/RX bytes to a caller-supplied sink callable while the normal refresh loop continues — useful when a bug report needs to include the actual wire bytes. Inverter and dongle serial numbers are redacted by the library before the sink is invoked: only the digits are zeroed; the prefix and model letter survive because they carry diagnostic signal. The dongle's LAN-config broadcast has its IP address, netmask and gateway zeroed too. Bytes the library can't decode fail closed: anything in them shaped like a serial number or an IPv4 address is zeroed the same way, keeping the byte length, rather than passed through.</p>
 <p>The library does the redaction; persistence and format are the caller's choice. A minimal file-based capture looks like:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">UTC</span><span class="p">,</span> <span class="n">datetime</span>
 

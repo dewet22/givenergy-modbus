@@ -678,10 +678,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#ems-plant-level-scheduling-hr20402071" class="md-nav__link">
+  <a href="#ems-plant-level-scheduling-and-car-charging-hr20402073" class="md-nav__link">
     <span class="md-ellipsis">
       
-        EMS plant-level scheduling (HR2040–2071)
+        EMS plant-level scheduling and car charging (HR2040–2073)
       
     </span>
   </a>
@@ -732,6 +732,17 @@
     <span class="md-ellipsis">
       
         AC grid protection — voltage and frequency limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#grid-export-limit-single-phase-gen-3-unvalidated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grid export limit (single-phase Gen 3, unvalidated)
       
     </span>
   </a>
@@ -1271,10 +1282,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#ems-plant-level-scheduling-hr20402071" class="md-nav__link">
+  <a href="#ems-plant-level-scheduling-and-car-charging-hr20402073" class="md-nav__link">
     <span class="md-ellipsis">
       
-        EMS plant-level scheduling (HR2040–2071)
+        EMS plant-level scheduling and car charging (HR2040–2073)
       
     </span>
   </a>
@@ -1325,6 +1336,17 @@
     <span class="md-ellipsis">
       
         AC grid protection — voltage and frequency limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#grid-export-limit-single-phase-gen-3-unvalidated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grid export limit (single-phase Gen 3, unvalidated)
       
     </span>
   </a>
@@ -1535,7 +1557,8 @@ reference likely to exist.</p>
 <p>The library enforces two independent gates around every write.</p>
 <p><strong>Gate 1 (client):</strong> <code>Client.one_shot_command()</code> validates that each request is in the
 per-model safe set before dispatching.  <code>Client.installer_command()</code> extends that set
-to include <code>INSTALLER_WRITE_REGISTERS</code>, but is never used by <code>one_shot_command()</code>.</p>
+to include <code>INSTALLER_WRITE_REGISTERS</code> (less any register confined to other models, such as
+HR26 — see <code>manifest.installer_write_registers()</code>), but is never used by <code>one_shot_command()</code>.</p>
 <p><strong>Gate 2 (PDU):</strong> <code>WriteHoldingRegisterRequest.ensure_valid_state()</code> — called
 automatically during encode — checks the register against the appropriate allow-list.
 A request constructed without <code>installer=True</code> is rejected if its register is not in
@@ -1658,18 +1681,6 @@ wipe all installer configuration irreversibly.</p>
 <td>SOC force-adjust</td>
 <td>0 (Stop), 1 (Start), 3 (Charge Only)</td>
 </tr>
-<tr>
-<td>242 / 245</td>
-<td><code>charge_target_soc_1</code> / <code>_2</code></td>
-<td>AC charge 1/2 upper SOC % limit</td>
-<td>4–100 %; All-in-One only (hass#319)</td>
-</tr>
-<tr>
-<td>272 / 275</td>
-<td><code>discharge_target_soc_1</code> / <code>_2</code></td>
-<td>DC discharge 1/2 lower SOC % limit</td>
-<td>4–100 %; All-in-One only (hass#319); slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified (#451)</td>
-</tr>
 </tbody>
 </table>
 <h4 id="charge-slots-110">Charge slots 1–10<a class="headerlink" href="#charge-slots-110" title="Permanent link">&para;</a></h4>
@@ -1737,6 +1748,11 @@ wipe all installer configuration irreversibly.</p>
 <td><code>charge_slot_10_start</code> / <code>_end</code></td>
 <td></td>
 </tr>
+<tr>
+<td>242, 245, … 269</td>
+<td><code>charge_target_soc_1</code> … <code>_10</code></td>
+<td>Per-slot target SOC (HR 242 + 3k), 4–100 %. 10-slot single-phase models and <code>HYBRID_3PH</code> / <code>AC_3PH</code> only</td>
+</tr>
 </tbody>
 </table>
 <h4 id="discharge-slots-110">Discharge slots 1–10<a class="headerlink" href="#discharge-slots-110" title="Permanent link">&para;</a></h4>
@@ -1799,6 +1815,11 @@ wipe all installer configuration irreversibly.</p>
 <td><code>discharge_slot_10_start</code> / <code>_end</code></td>
 <td></td>
 </tr>
+<tr>
+<td>272, 275, … 299</td>
+<td><code>discharge_target_soc_1</code> … <code>_10</code></td>
+<td>Per-slot target SOC (HR 272 + 3k), 4–100 %. 10-slot single-phase models and <code>HYBRID_3PH</code> / <code>AC_3PH</code> only; slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified (#451)</td>
+</tr>
 </tbody>
 </table>
 <h4 id="battery-mode-and-scheduling">Battery mode and scheduling<a class="headerlink" href="#battery-mode-and-scheduling" title="Permanent link">&para;</a></h4>
@@ -1841,12 +1862,6 @@ wipe all installer configuration irreversibly.</p>
 <td><code>enable_inverter_parallel_mode</code></td>
 <td>Enable parallel mode</td>
 <td>bool</td>
-</tr>
-<tr>
-<td>299</td>
-<td><code>discharge_target_soc_10</code></td>
-<td>DC discharge 10 lower SOC % limit</td>
-<td>0–100 %</td>
 </tr>
 <tr>
 <td>331</td>
@@ -1900,7 +1915,8 @@ at call sites.</p>
 </table>
 <p>Use <code>set_system_date_time(dt)</code> rather than writing these individually.</p>
 <h4 id="ac-coupled-config-ac-all-in-one-models">AC-coupled config (AC / All-in-One models)<a class="headerlink" href="#ac-coupled-config-ac-all-in-one-models" title="Permanent link">&para;</a></h4>
-<p>Gated on <code>PlantCapabilities.has_ac_config_block</code> inside <code>one_shot_command()</code>.</p>
+<p>Gated on <code>PlantCapabilities.has_ac_config_block</code> inside <code>one_shot_command()</code>. The Gateway
+also admits HR 313 / 314 on firmware GAAA0014 (its charge/discharge rate, as GivTCP writes it, #373/#427), but not 311 / 317.</p>
 <table>
 <thead>
 <tr>
@@ -2058,7 +2074,7 @@ is rejected.</p>
 </tr>
 </tbody>
 </table>
-<h4 id="ems-plant-level-scheduling-hr20402071">EMS plant-level scheduling (HR2040–2071)<a class="headerlink" href="#ems-plant-level-scheduling-hr20402071" title="Permanent link">&para;</a></h4>
+<h4 id="ems-plant-level-scheduling-and-car-charging-hr20402073">EMS plant-level scheduling and car charging (HR2040–2073)<a class="headerlink" href="#ems-plant-level-scheduling-and-car-charging-hr20402073" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -2122,6 +2138,11 @@ is rejected.</p>
 <td>2071</td>
 <td>EMS export power limit</td>
 <td>Installer/DNO — not user-writable via app</td>
+</tr>
+<tr>
+<td>2073</td>
+<td>EMS car charge boost</td>
+<td>App: "EV Charger Fast Charge Amount"; 0–22000 W (bound from the async fork)</td>
 </tr>
 </tbody>
 </table>
@@ -2389,6 +2410,38 @@ The legacy <code>_1</code>/<code>_2</code>/<code>_3</code> field names remain as
 </tr>
 </tbody>
 </table>
+<h4 id="grid-export-limit-single-phase-gen-3-unvalidated">Grid export limit (single-phase Gen 3, unvalidated)<a class="headerlink" href="#grid-export-limit-single-phase-gen-3-unvalidated" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>HR</th>
+<th>Field name</th>
+<th>Description</th>
+<th>Unit / range</th>
+<th>Setter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>26</td>
+<td><code>grid_port_max_power_output</code></td>
+<td>Grid port max power output</td>
+<td>W; 0 to the model's rated power</td>
+<td><code>set_grid_port_max_power_output(watts, rated_power)</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>installer_command()</code> admits HR26 on <code>HYBRID_GEN3</code> only; every other model, and an
+undetected client, is refused. The GivEnergy app (4.0.7) exposes HR26 as a writable "Grid
+Export Limit", but through this library the write is <strong>unvalidated</strong> (#423): HR26 reads plausibly on
+real hardware, but nobody has yet shown that a write is accepted, that HR26 is the register
+that governs export, or that it survives a reboot. Confirm a write with a fresh
+holding-register read (<code>load_config()</code>): the write response's echo also updates the cached
+value, and a read that returns a rejected (e.g. all-zero) bank leaves the echo in place, so
+check that <code>plant.block_age(0x11, "HR", 0, 60)</code> dropped after the read. The model gate is also
+enforced at the send boundary, and HR26 must be addressed to the inverter (0x11), so a raw
+<code>execute()</code> can't bypass it. Staying
+within the site's grid-connection approval is the caller's responsibility.</p>
 <h4 id="grid-import-anti-islanding">Grid import / anti-islanding<a class="headerlink" href="#grid-import-anti-islanding" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
