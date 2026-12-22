@@ -699,11 +699,11 @@ def test_write_safe_gateway_is_single_phase_plus_rate_pair_on_gaaa0014(arm_fw, a
     """
     assert WRITE_SAFE_GATEWAY_RATE == {313, 314}
     expected = WRITE_SAFE_SINGLE_PHASE | (WRITE_SAFE_GATEWAY_RATE if admitted else frozenset())
-    if arm_fw is not None and arm_fw > 13:
-        # 10-slot above fw 13 (#444): charge slot 2 at HR(243/244), and per-slot targets.
+    if admitted:
+        # 10-slot on GAAA0014 too (#444): charge slot 2 at HR(243/244), and per-slot targets.
         expected = (expected - {31, 32}) | {243, 244} | WRITE_SAFE_SLOT_TARGETS
     assert write_safe_registers(Model.GATEWAY, arm_fw) == expected
-    assert has_extended_slots(Model.GATEWAY, arm_fw) is (arm_fw is not None and arm_fw > 13)
+    assert has_extended_slots(Model.GATEWAY, arm_fw) is admitted
     assert {311, 317}.isdisjoint(write_safe_registers(Model.GATEWAY, arm_fw))
     assert not has_capability("has_ac_config_block", Model.GATEWAY)
 

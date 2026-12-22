@@ -1314,9 +1314,9 @@ def test_car_charge_boost_accepts_range_ends():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("arm_fw", [13, None])
+@pytest.mark.parametrize("arm_fw", [13, 15, None])
 async def test_gateway_without_firmware_evidence_keeps_the_two_slot_map(arm_fw):
-    """GAAA0013 (giv_tcp#723) or unknown firmware keeps the 2-slot map (#444).
+    """Firmware other than GAAA0014 (e.g. GAAA0013, giv_tcp#723) or unknown keeps the 2-slot map (#444).
 
     HR(31/32) stays charge slot 2; slots 3-10 and the per-slot targets are refused.
     """

@@ -324,8 +324,8 @@ _CAPABILITY_FIRMWARE_GATES: dict[str, dict[Model, range | None]] = {
         Model.HYBRID_GEN3: range(303, 1 << 16),
         Model.HYBRID_3PH: None,
         Model.AC_3PH: None,
-        # Follows the Gateway's 10-slot gate (fw above 13, GAAA0014 captures read the targets).
-        Model.GATEWAY: range(14, 1 << 16),
+        # Follows the Gateway's 10-slot gate (GAAA0014, whose captures read the targets).
+        Model.GATEWAY: _GATEWAY_RATE_FIRMWARE,
     },
 }
 
@@ -366,21 +366,24 @@ def has_capability(name: str, model: Model | None, arm_fw: int | None = None) ->
 # Gateway answers HR(240,60) in every gateway_gaaa0014 capture and GivTCP's shared Gateway
 # capture, in the documented layout (charge targets 100, discharge targets 4). GivTCP runs
 # Gateways on this map (#577). No Gateway slot write has been captured yet. Firmware-gated
-# like HYBRID_GEN3: the captures are all GAAA0014 (HR21 = 14), and GAAA0013 is deployed
-# (giv_tcp#723) with no evidence either way, so it keeps the 2-slot map it had (and the
-# HR(240,60) read stays off) until a GAAA0013 owner confirms the block.
+# to GAAA0014 (HR21 = 14), as its rate pair is: the captures are all that version, and
+# GAAA0013 is deployed (giv_tcp#723) with no evidence either way, so other firmware keeps the
+# 2-slot map it had (and the HR(240,60) read stays off) until an owner confirms the block.
 _EXTENDED_SLOT_MODELS: frozenset[Model] = frozenset(
     {Model.HYBRID_GEN4, Model.ALL_IN_ONE, Model.ALL_IN_ONE_HYBRID, Model.HYBRID_HV_GEN3}
 )
-_EXTENDED_SLOT_FIRMWARE_GATE: dict[Model, int] = {Model.HYBRID_GEN3: 302, Model.GATEWAY: 13}
+_EXTENDED_SLOT_FIRMWARE_GATE: dict[Model, range] = {
+    Model.HYBRID_GEN3: range(303, 1 << 16),
+    Model.GATEWAY: _GATEWAY_RATE_FIRMWARE,  # GAAA0014 only, the same evidence as its rate pair
+}
 
 
 def has_extended_slots(model: Model, arm_fw: int | None = None) -> bool:
     """True if `model` (at this firmware) uses the extended 10-slot map (HR 240-299)."""
     if model in _EXTENDED_SLOT_MODELS:
         return True
-    threshold = _EXTENDED_SLOT_FIRMWARE_GATE.get(model)
-    return threshold is not None and arm_fw is not None and arm_fw > threshold
+    fw_range = _EXTENDED_SLOT_FIRMWARE_GATE.get(model)
+    return fw_range is not None and arm_fw is not None and arm_fw in fw_range
 
 
 @dataclass(frozen=True)
