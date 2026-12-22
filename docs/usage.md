@@ -161,11 +161,14 @@ resend if the reply lands while the retry is still queued.
 - Writes that **set a value** — modes, slots, targets, limits, enables, the system time —
   are safe to retry: a second delivery writes the same value. On a contended bus, a budget
   such as `timeout=3.0, retries=2` avoids spurious write failures straight after a
-  `load_config()`.
-- **Action commands** — `set_inverter_reboot()`, `set_calibrate_battery_soc()`, and the
-  installer-tier resets — should keep `retries=0`, because a second delivery repeats the
-  action. Send them in their own `one_shot_command` call so a retry budget meant for value
-  writes doesn't apply to them.
+  `load_config()`. That holds as long as you don't send a newer value for the same setting
+  while an earlier write may still be retrying: a late retry would put the older value back.
+  Await one write before sending the next to the same setting.
+- **Action commands** — `set_inverter_reboot()` and `set_calibrate_battery_soc()` — should
+  keep `retries=0`, because a second delivery repeats the action. Send them in their own
+  `one_shot_command` call so a retry budget meant for value writes doesn't apply to them.
+  The installer-tier resets go through `installer_command()`, whose default is already
+  `retries=0`; keep it that way.
 
 ```python
 # Value writes on a shared bus: retry generously.

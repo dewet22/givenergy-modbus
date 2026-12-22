@@ -1503,7 +1503,8 @@ class Client:
         failed — the reply may just be late — and a reply that arrives after the attempt
         timed out is dropped, so the retry is sent anyway (only a reply that lands while
         the retry is still queued stops it). Writes that set a value (modes, slots,
-        targets, limits) are safe to retry, and on a contended bus a budget such as
+        targets, limits) are safe to retry, provided a newer value for the same setting isn't
+        sent while an earlier write may still be retrying; on a contended bus a budget such as
         ``timeout=3.0, retries=2`` avoids spurious failures. Don't retry action commands
         — ``set_inverter_reboot()``, ``set_calibrate_battery_soc()`` — where a second
         delivery repeats the action. See "Tuning timeouts and retries" in ``docs/usage.md``.
