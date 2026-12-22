@@ -2300,20 +2300,20 @@ class TestPlantCapabilitiesProperties:
             assert not self._caps(m).has_ac_config_block, f"{m} should not have the AC config block"
 
     @pytest.mark.parametrize(
-        ("arm_fw", "expected"), [(None, False), (302, False), (315, False), (316, True), (399, True), (400, False)]
+        ("arm_fw", "expected"), [(None, False), (302, False), (315, False), (316, True), (317, False), (399, False)]
     )
-    def test_has_battery_pause_gen3_firmware(self, arm_fw, expected):
-        """Gen 3 is polled for pause state only on the firmware range with evidence (#446)."""
-        assert self._caps(Model.HYBRID_GEN3, arm_fw).has_battery_pause is expected
+    def test_polls_hr300_for_pause_gen3_firmware(self, arm_fw, expected):
+        """Gen 3 is polled for pause state only on the firmware with evidence (#446)."""
+        assert self._caps(Model.HYBRID_GEN3, arm_fw).polls_hr300_for_pause is expected
 
-    def test_has_battery_pause_restored_without_firmware(self):
+    def test_polls_hr300_for_pause_restored_without_firmware(self):
         """A payload persisted before arm_firmware_version existed must not poll the bank."""
         from givenergy_modbus.model.plant import PlantCapabilities
 
         payload = self._caps(Model.HYBRID_GEN3, 316).to_dict()
-        assert PlantCapabilities.from_dict(payload).has_battery_pause
+        assert PlantCapabilities.from_dict(payload).polls_hr300_for_pause
         del payload["arm_firmware_version"]
-        assert not PlantCapabilities.from_dict(payload).has_battery_pause
+        assert not PlantCapabilities.from_dict(payload).polls_hr300_for_pause
 
     def test_has_smart_load_block_empty_for_all_models(self):
         """No model carries a confirmed readable HR(540-599) Smart Load block yet (#179).

@@ -446,7 +446,7 @@ class PlantCapabilities(BaseModel):
         Covers export priority, EPS enable, AC charge/discharge limits and pause mode —
         present on AC-coupled inverters and the All-in-One. False on DC-coupled/hybrid
         models: Gen 1 times out on the block (#162), and Gen 3 is polled through
-        `has_battery_pause` instead. See `manifest.CAPABILITIES["has_ac_config_block"]`.
+        `polls_hr300_for_pause` instead. See `manifest.CAPABILITIES["has_ac_config_block"]`.
 
         Strictly a register-surface fact: block presence does not mean HR(313/314)
         replaces the DC battery-rate pair HR(111/112) — on the All-in-One the DC pair
@@ -456,16 +456,16 @@ class PlantCapabilities(BaseModel):
         return manifest.has_capability("has_ac_config_block", self.device_type)
 
     @property
-    def has_battery_pause(self) -> bool:
-        """Return True if this DC hybrid is polled for battery pause state via HR(300-359).
+    def polls_hr300_for_pause(self) -> bool:
+        """Return True if HR(300-359) is polled on this DC hybrid for its battery pause state.
 
-        True on HYBRID_GEN3 with ARM firmware 316-399; False if the firmware is unknown.
+        True on HYBRID_GEN3 with ARM firmware 316, the only version confirmed to answer.
 
-        A read capability for DC hybrids only, so not a test of whether pause is supported:
-        it is False on AC-coupled and All-in-One models, whose pause state is read via
-        `has_ac_config_block`. For writes see `manifest.battery_pause_write_registers()`.
+        A polling fact, not a test of whether pause is supported: it is False on AC-coupled
+        and All-in-One models, which read the same bank via `has_ac_config_block`. To check
+        for pause support use `manifest.battery_pause_write_registers()`.
         """
-        return manifest.has_capability("has_battery_pause", self.device_type, self.arm_firmware_version)
+        return manifest.has_capability("polls_hr300_for_pause", self.device_type, self.arm_firmware_version)
 
     @property
     def has_smart_load_block(self) -> bool:

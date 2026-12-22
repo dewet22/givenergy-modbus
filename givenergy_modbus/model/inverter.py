@@ -743,7 +743,7 @@ class SinglePhaseInverterRegisterGetter(RegisterGetter):
         #
         # Holding Registers, block 300-359 — AC-output config.
         # Polled when has_ac_config_block (AC-coupled and All-in-One models) or
-        # has_battery_pause (HYBRID_GEN3, firmware-gated) is set. Other models never poll
+        # polls_hr300_for_pause (HYBRID_GEN3, firmware-gated) is set. Other models never poll
         # it (HYBRID_GEN1 times out, #162), so every field below stays None there. On
         # HYBRID_GEN3 the AC-output fields (HR311/313/314/317) decode but aren't writable.
         # See client.py load_config().

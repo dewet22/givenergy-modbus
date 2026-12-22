@@ -1232,7 +1232,7 @@ class Client:
         # instance properties, which two tests rely on for facts with no confirmed
         # model yet (has_hv_cabinet_block/has_peak_shaving_block, #293). getattr()
         # can't pass arm_fw, so a firmware-gated fact's property must pass
-        # arm_firmware_version itself, as has_battery_pause does.
+        # arm_firmware_version itself, as polls_hr300_for_pause does.
         for name, entries in manifest.LOAD_CONFIG_RANGES.items():
             if getattr(caps, name):
                 reqs += [_request_for_range(r, inverter) for r in entries]

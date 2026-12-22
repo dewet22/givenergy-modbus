@@ -168,7 +168,7 @@ async def test_load_config_extended_slots():
 
     HYBRID_GEN3 is extended-slot only above firmware 302 (#293 Slice B) — pin the
     firmware above the boundary so this test keeps exercising the extended-slot path.
-    303 is below the battery pause range (316-399), so HR(300-359) isn't polled.
+    Battery pause is only polled on firmware 316, so there is no HR(300-359) read.
     """
     client = _client_with_caps(Model.HYBRID_GEN3, arm_firmware_version=303)
     with patch.object(client, "_execute_reads", new_callable=AsyncMock) as mock_exec:
@@ -184,7 +184,7 @@ async def test_load_config_extended_slots():
 
 @pytest.mark.parametrize(
     ("arm_fw", "polled"),
-    [(None, False), (300, False), (302, False), (315, False), (316, True), (399, True), (400, False)],
+    [(None, False), (300, False), (302, False), (315, False), (316, True), (317, False), (399, False), (400, False)],
 )
 async def test_load_config_hybrid_gen3_pause_bank_is_firmware_gated(arm_fw, polled):
     """Gen 3 polls HR(300-359) once, and only on firmware with evidence that it answers (#446).

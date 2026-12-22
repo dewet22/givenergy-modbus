@@ -205,7 +205,7 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
     # (HR311), battery_*_limit_ac (HR313/314), enable_eps (HR317), pause mode/slot
     # (HR318-320). Present on AC-coupled inverters AND the All-in-One. HYBRID_GEN1
     # times out when polled for it (#162); HYBRID_GEN3 answers, and is polled via
-    # has_battery_pause below instead.
+    # polls_hr300_for_pause below instead.
     # NB: strictly a register-surface fact — block presence does NOT imply the AC pair
     # (HR313/314) replaces the DC battery-rate controls (HR111/112). On the AIO the DC
     # pair remains the operative battery-rate control (field-verified on a Gen-1 AIO:
@@ -217,7 +217,7 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
     # 316, #446). A read capability only: pause writes are gated by
     # battery_pause_write_registers(). Separate from has_ac_config_block so a DC hybrid
     # doesn't gain writes to the AC-output controls (HR311/313/314/317), unverified there.
-    "has_battery_pause": frozenset({Model.HYBRID_GEN3}),
+    "polls_hr300_for_pause": frozenset({Model.HYBRID_GEN3}),
     # Models with a *readable* Smart Load slot block at HR(540-599). Deliberately
     # empty — no model has been confirmed to return data on real hardware; HYBRID_GEN1
     # is confirmed to time out on the read (#179). Gate off until a capture confirms.
@@ -252,14 +252,15 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
 
 
 # ARM firmware range on which HYBRID_GEN3 battery pause is trusted, for both the read
-# (has_battery_pause) and the writes (battery_pause_write_registers()). Evidence is one
-# unit on fw 316 (#446), so the floor is 316 and the range ends with the 3xx line.
-_HYBRID_GEN3_PAUSE_FIRMWARE = range(316, 400)
+# (polls_hr300_for_pause) and the writes (battery_pause_write_registers()). Evidence is one
+# unit on fw 316 (#446), so exactly 316. Widen only when an owner on another version
+# confirms that HR(300,60) answers: if it doesn't, every load_config() fails (#162).
+_HYBRID_GEN3_PAUSE_FIRMWARE = range(316, 317)
 
 # Capabilities that also need a known ARM firmware in range; all others depend on the
 # model alone. Polling a bank the inverter doesn't answer fails every load_config().
 _CAPABILITY_FIRMWARE_GATES: dict[str, range] = {
-    "has_battery_pause": _HYBRID_GEN3_PAUSE_FIRMWARE,
+    "polls_hr300_for_pause": _HYBRID_GEN3_PAUSE_FIRMWARE,
 }
 
 
@@ -355,7 +356,7 @@ LOAD_CONFIG_RANGES: dict[str, list[RegisterRange]] = {
     "has_ac_config_block": [RegisterRange("HR", 300, 60)],
     # Same HR(300-359) bank, for HYBRID_GEN3 battery pause (firmware-gated). Disjoint
     # from has_ac_config_block's model set, so the bank is never requested twice.
-    "has_battery_pause": [RegisterRange("HR", 300, 60)],
+    "polls_hr300_for_pause": [RegisterRange("HR", 300, 60)],
     "is_ems": [RegisterRange("HR", 2040, 36)],
 }
 
@@ -506,7 +507,7 @@ WRITE_SAFE_BATTERY_PAUSE_SLOT: frozenset[int] = frozenset({319, 320})  # BATTERY
 #                 century isn't 3/8/9 under GEN1, so an open-ended floor would also grant
 #                 318 to unknown or future lineages. Known Gen 1 lines are 1xx/2xx/4xx.
 #   HYBRID_GEN3 — on one unit on ARM fw 316: PAUSE_DISCHARGE stopped the battery and
-#                 DISABLED resumed it, and a changed slot read back (#446). Firmware range
+#                 DISABLED resumed it, and a changed slot read back (#446). Firmware gate
 #                 shared with the read, see _HYBRID_GEN3_PAUSE_FIRMWARE.
 _BATTERY_PAUSE_WRITE_GATES: dict[Model, tuple[range | None, frozenset[int]]] = {
     Model.ALL_IN_ONE: (None, WRITE_SAFE_BATTERY_PAUSE_MODE | WRITE_SAFE_BATTERY_PAUSE_SLOT),

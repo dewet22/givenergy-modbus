@@ -193,7 +193,8 @@ async def test_pause_mode_accepted_on_gated_models(model, arm_fw):
         (Model.AC, None),  # firmware unknown → fail closed
         (Model.HYBRID_GEN1, 186),  # below the Gen 1 real-time-control release
         (Model.HYBRID_GEN1, None),
-        (Model.HYBRID_GEN3, 315),  # below the only firmware with evidence
+        (Model.HYBRID_GEN3, 315),  # either side of the only firmware with evidence
+        (Model.HYBRID_GEN3, 317),
         (Model.HYBRID_GEN3, None),
         (Model.HYBRID_GEN2, 999),  # no evidence yet
         (Model.HYBRID_HV_GEN3, 999),
@@ -222,7 +223,9 @@ async def test_pause_slot_accepted_on_gated_models(model, arm_fw):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("model", "arm_fw"), [(Model.HYBRID_GEN3, 315), (Model.HYBRID_GEN3, None)])
+@pytest.mark.parametrize(
+    ("model", "arm_fw"), [(Model.HYBRID_GEN3, 315), (Model.HYBRID_GEN3, 317), (Model.HYBRID_GEN3, None)]
+)
 async def test_pause_slot_rejected_off_gate(model, arm_fw):
     client = _client(PlantCapabilities(device_type=model, arm_firmware_version=arm_fw))
     with pytest.raises(InvalidPduState, match=r"HR\(319\)"):

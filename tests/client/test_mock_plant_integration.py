@@ -96,12 +96,12 @@ async def test_detect_and_refresh_hybrid_gen1():
 
 
 @pytest.mark.timeout(30)
-@pytest.mark.parametrize(("arm_fw", "supported"), [(315, False), (316, True)])
+@pytest.mark.parametrize(("arm_fw", "supported"), [(315, False), (316, True), (317, False)])
 async def test_hybrid_gen3_battery_pause(arm_fw, supported):
     """Gen 3 battery pause end to end: detect → load_config → gated writes (#446).
 
     There is no Gen 3 capture, so this reuses the Gen 1 one with the ARM firmware and
-    HR(240-359) overridden. Below fw 316 the bank is left absent: load_config() must
+    HR(240-359) overridden. Off fw 316 the bank is left absent: load_config() must
     still succeed, because it doesn't ask for it.
     """
     mock = MockPlant.from_capture(_CAPTURES / "hybrid_2_bat_a/hybrid_gen1_arm449_0x11_poll_10min.log")
