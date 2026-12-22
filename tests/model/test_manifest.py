@@ -8,6 +8,7 @@ from givenergy_modbus.model.manifest import (
     WRITE_SAFE_BATTERY_PAUSE_MODE,
     WRITE_SAFE_BATTERY_PAUSE_SLOT,
     WRITE_SAFE_EMS,
+    WRITE_SAFE_GATEWAY_RATE,
     WRITE_SAFE_SINGLE_PHASE,
     WRITE_SAFE_SLOT_TARGETS,
     WRITE_SAFE_THREE_PHASE,
@@ -330,6 +331,7 @@ def test_load_config_ranges_exact_values():
         "has_ac_config_block": [RegisterRange("HR", 300, 60)],
         "polls_hr300_for_pause": [RegisterRange("HR", 300, 60)],
         "is_ems": [RegisterRange("HR", 2040, 36)],
+        "has_gateway_rate_registers": [RegisterRange("HR", 300, 60)],
     }
 
 
@@ -685,6 +687,21 @@ def test_slot_target_socs_follow_the_ten_slot_layout(model, arm_fw, admitted):
         assert WRITE_SAFE_SLOT_TARGETS <= allowed
     else:
         assert WRITE_SAFE_SLOT_TARGETS.isdisjoint(allowed)
+
+
+@pytest.mark.parametrize(("arm_fw", "admitted"), [(14, True), (13, False), (15, False), (None, False)])
+def test_write_safe_gateway_is_single_phase_plus_rate_pair_on_gaaa0014(arm_fw, admitted):
+    """Gateway: the single-phase set, plus HR313/314 (#373/#427) only on GAAA0014.
+
+    The single-phase set is what it always had by fallthrough. Not HR311/317 (export
+    priority, EPS): no Gateway evidence, so the Gateway is deliberately not in
+    has_ac_config_block.
+    """
+    assert WRITE_SAFE_GATEWAY_RATE == {313, 314}
+    expected = WRITE_SAFE_SINGLE_PHASE | (WRITE_SAFE_GATEWAY_RATE if admitted else frozenset())
+    assert write_safe_registers(Model.GATEWAY, arm_fw) == expected
+    assert {311, 317}.isdisjoint(write_safe_registers(Model.GATEWAY, arm_fw))
+    assert not has_capability("has_ac_config_block", Model.GATEWAY)
 
 
 def test_write_safe_registers_undetected_falls_back_to_single_phase():

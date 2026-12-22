@@ -502,6 +502,14 @@ class PlantCapabilities(BaseModel):
         return manifest.has_capability("polls_hr300_for_pause", self.device_type, self.arm_firmware_version)
 
     @property
+    def has_gateway_rate_registers(self) -> bool:
+        """True on a Gateway whose firmware is confirmed to answer HR(300,60) (GAAA0014).
+
+        Gates the read of its charge/discharge rate (HR313/314) and the writes to it.
+        """
+        return manifest.has_capability("has_gateway_rate_registers", self.device_type, self.arm_firmware_version)
+
+    @property
     def has_smart_load_block(self) -> bool:
         """Return True if this system exposes a readable HR(540-599) Smart Load block.
 

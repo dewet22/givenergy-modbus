@@ -236,6 +236,10 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
     # battery_pause_write_registers(). Separate from has_ac_config_block so a DC hybrid
     # doesn't gain writes to the AC-output controls (HR311/313/314/317), unverified there.
     "polls_hr300_for_pause": frozenset({Model.HYBRID_GEN2, Model.HYBRID_GEN3}),
+    # Gateways whose charge/discharge rate (HR313/314) is read via HR(300,60) and writable
+    # (#373/#427). Firmware-gated (_GATEWAY_RATE_FIRMWARE): it gates the read and the writes
+    # together. Not has_ac_config_block, which would also admit HR311/317 without evidence.
+    "has_gateway_rate_registers": frozenset({Model.GATEWAY}),
     # Models with a *readable* Smart Load slot block at HR(540-599). Deliberately
     # empty — no model has been confirmed to return data on real hardware; HYBRID_GEN1
     # is confirmed to time out on the read (#179). Gate off until a capture confirms.
@@ -291,6 +295,14 @@ _HYBRID_GEN3_PAUSE_FIRMWARE = range(316, 317)
 # _BATTERY_PAUSE_WRITE_GATES. Widen when another version is confirmed to answer the bank.
 _HYBRID_GEN2_HR300_FIRMWARE = range(920, 921)
 
+# ARM firmware on which the Gateway's rate pair is trusted, for the HR(300,60) read and the
+# HR313/314 writes. Evidence is GAAA0014 (HR21 = 14): every HR(300,60) read in the
+# gateway_gaaa0014 captures and GivTCP's shared Gateway capture succeeds (313/314 = 50/100),
+# and a GivTCP write at 0x11 read back (#373/#427). GAAA0013 is deployed (giv_tcp#723) with no
+# evidence either way. Widen when another version is confirmed to answer the bank and accept
+# the writes.
+_GATEWAY_RATE_FIRMWARE = range(14, 15)
+
 # Capabilities that also need a known ARM firmware in range, per model; all others depend
 # on the model alone. Within a gated capability a None row is model-level, and a model in
 # the capability's set but missing its row here fails closed. Polling a bank the inverter
@@ -300,6 +312,7 @@ _CAPABILITY_FIRMWARE_GATES: dict[str, dict[Model, range | None]] = {
         Model.HYBRID_GEN2: _HYBRID_GEN2_HR300_FIRMWARE,
         Model.HYBRID_GEN3: _HYBRID_GEN3_PAUSE_FIRMWARE,
     },
+    "has_gateway_rate_registers": {Model.GATEWAY: _GATEWAY_RATE_FIRMWARE},
     # None = model-level. Gen 3 has the 10-slot block only above fw 302 (has_extended_slots).
     "has_slot_target_soc": {
         Model.ALL_IN_ONE: None,
@@ -411,6 +424,9 @@ LOAD_CONFIG_RANGES: dict[str, list[RegisterRange]] = {
     # from has_ac_config_block's model set, so the bank is never requested twice.
     "polls_hr300_for_pause": [RegisterRange("HR", 300, 60)],
     "is_ems": [RegisterRange("HR", 2040, 36)],
+    # The Gateway's charge/discharge rate, HR313/314 (#373/#427), on the firmware confirmed to
+    # answer the bank (see _GATEWAY_RATE_FIRMWARE). Disjoint from the other HR(300,60) owners.
+    "has_gateway_rate_registers": [RegisterRange("HR", 300, 60)],
 }
 
 # _refresh_banks()'s three capability-gated IR ranges — no interleaving among
@@ -602,6 +618,15 @@ WRITE_SAFE_SLOT_TARGETS: frozenset[int] = frozenset({*range(242, 270, 3), *range
 WRITE_SAFE_THREE_PHASE_AC_LIMITS: frozenset[int] = frozenset({1108, 1110})
 _THREE_PHASE_AC_LIMIT_MODELS: frozenset[Model] = frozenset({Model.HYBRID_3PH, Model.AC_3PH})
 
+# Gateway charge/discharge rate pair. The Gateway controls the All-in-Ones behind it through an
+# inverter-shaped HR bank at 0x11, and consumers write it through plant.inverter (a
+# SinglePhaseInverter for Model.GATEWAY) — GivTCP and the async fork have always sent Gateway
+# writes as plain single-phase HR writes, so its base set is the single-phase one. On top of
+# that, HR313/314 on has_gateway_rate_registers firmware (#373: a capture showed GivTCP writing
+# them at 0x11; HR111/112 read 0 on a Gateway). Not the rest of the HR(300-359) AC-config
+# writes (311 export priority, 317 EPS): no Gateway evidence for those.
+WRITE_SAFE_GATEWAY_RATE: frozenset[int] = frozenset({313, 314})
+
 
 def write_safe_registers(model: Model | None, arm_fw: int | None = None) -> frozenset[int]:
     """Registers this model/firmware permits at the normal (non-installer) write tier.
@@ -636,6 +661,8 @@ def write_safe_registers(model: Model | None, arm_fw: int | None = None) -> froz
         safe = (safe - _LEGACY_CHARGE_SLOT_2) | WRITE_SAFE_EXTENDED_CHARGE_SLOT_2
     if has_capability("has_slot_target_soc", model, arm_fw):
         safe = safe | WRITE_SAFE_SLOT_TARGETS
+    if has_capability("has_gateway_rate_registers", model, arm_fw):
+        safe = safe | WRITE_SAFE_GATEWAY_RATE
     if model in _THREE_PHASE_AC_LIMIT_MODELS:
         safe = safe | WRITE_SAFE_THREE_PHASE_AC_LIMITS
     return safe | battery_pause_write_registers(model, arm_fw)
