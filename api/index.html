@@ -27055,8 +27055,7 @@ in later 2.x minors — see #75.</p>
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>givenergy_modbus/model/inverter.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1020</span>
-<span class="normal">1021</span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1021</span>
 <span class="normal">1022</span>
 <span class="normal">1023</span>
 <span class="normal">1024</span>
@@ -27664,7 +27663,18 @@ in later 2.x minors — see #75.</p>
 <span class="normal">1626</span>
 <span class="normal">1627</span>
 <span class="normal">1628</span>
-<span class="normal">1629</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">SinglePhaseInverter</span><span class="p">(</span>  <span class="c1"># type: ignore[valid-type,misc]</span>
+<span class="normal">1629</span>
+<span class="normal">1630</span>
+<span class="normal">1631</span>
+<span class="normal">1632</span>
+<span class="normal">1633</span>
+<span class="normal">1634</span>
+<span class="normal">1635</span>
+<span class="normal">1636</span>
+<span class="normal">1637</span>
+<span class="normal">1638</span>
+<span class="normal">1639</span>
+<span class="normal">1640</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">SinglePhaseInverter</span><span class="p">(</span>  <span class="c1"># type: ignore[valid-type,misc]</span>
     <span class="n">_SinglePhaseInverterBase</span><span class="p">,</span> <span class="n">_InverterCommands</span><span class="p">,</span> <span class="n">RegisterMetadataMixin</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""GivEnergy single-phase inverter data model.</span>
@@ -27698,7 +27708,8 @@ in later 2.x minors — see #75.</p>
 
     <span class="c1"># Accurate per-model identity for IR(44)/IR(45-46) on AC/AIO (#293): the inverter's</span>
     <span class="c1"># battery-discharge AC output. Populated ONLY by _apply_field_identity below; on</span>
-    <span class="c1"># DC hybrids these stay None and e_pv_generation_* carries the (genuine) PV values.</span>
+    <span class="c1"># DC hybrids these stay None and e_pv_generation_* carries the value, though on</span>
+    <span class="c1"># HYBRID_GEN3 it includes battery output (manifest.ir44_includes_battery_output).</span>
     <span class="n">e_inverter_out_today</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">e_inverter_out_total</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
@@ -27984,10 +27995,11 @@ in later 2.x minors — see #75.</p>
 <span class="sd">        identity routing already makes e_pv_generation_today None there, so the pv term's</span>
 <span class="sd">        None-propagation below returns None with no separate AC/AIO guard needed. A</span>
 <span class="sd">        candidate corrected-AIO formula was evaluated against wire evidence and failed</span>
-<span class="sd">        the evidence gate; see manifest.py's module comment. In practice</span>
-<span class="sd">        e_battery_charge_today only routes on HYBRID_GEN1 today (see</span>
-<span class="sd">        manifest.VALUE_SOURCES / #184), so the field is currently GEN1-effective and</span>
-<span class="sd">        returns None on other DC models until that map widens.</span>
+<span class="sd">        the evidence gate; see manifest.py's module comment. Among DC models it also needs</span>
+<span class="sd">        e_battery_charge_today to route (see manifest.VALUE_SOURCES / #184). HYBRID_GEN3</span>
+<span class="sd">        routes it but is excluded: IR44 is total AC output there, so the result would be too</span>
+<span class="sd">        high after AC charging and too low after PV charging (see</span>
+<span class="sd">        manifest.ir44_includes_battery_output).</span>
 
 <span class="sd">        Only daily is offered: the lifetime equivalent needs e_ac_charge_total, which</span>
 <span class="sd">        single-phase firmware does not expose (three-phase only, IR1378/9).</span>
@@ -27995,8 +28007,16 @@ in later 2.x minors — see #75.</p>
 <span class="sd">        NOT monotonically increasing intraday — a grid-export burst can dip it — so</span>
 <span class="sd">        consumers using state_class TOTAL_INCREASING MUST apply their own monotonic clamp</span>
 <span class="sd">        (e.g. HA's monotonic=True path). Returns None if any input is unavailable or the</span>
-<span class="sd">        pv term is unavailable for this model (AC/AIO).</span>
+<span class="sd">        pv term is unavailable for this model (AC/AIO), and on HYBRID_GEN3.</span>
 <span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">givenergy_modbus.model.manifest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ir44_includes_battery_output</span>
+
+        <span class="n">dtc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">device_type_code</span>  <span class="c1"># type: ignore[attr-defined]</span>
+        <span class="n">arm_fw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">arm_firmware_version</span>  <span class="c1"># type: ignore[attr-defined]</span>
+        <span class="k">if</span> <span class="n">dtc</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">arm_fw</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">ir44_includes_battery_output</span><span class="p">(</span><span class="n">resolve_model</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">dtc</span><span class="p">,</span> <span class="mi">16</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">arm_fw</span><span class="p">)),</span> <span class="n">arm_fw</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">arm_fw</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="kc">None</span>
         <span class="n">pv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">e_pv_generation_today</span>  <span class="c1"># type: ignore[attr-defined]</span>
         <span class="n">grid_out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">e_grid_out_day</span>  <span class="c1"># type: ignore[attr-defined]</span>
         <span class="n">battery_charge</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">e_battery_charge_today</span>
@@ -28560,16 +28580,17 @@ inverter's battery-discharge AC output, not PV (#293) — and manifest.py's IR44
 identity routing already makes e_pv_generation_today None there, so the pv term's
 None-propagation below returns None with no separate AC/AIO guard needed. A
 candidate corrected-AIO formula was evaluated against wire evidence and failed
-the evidence gate; see manifest.py's module comment. In practice
-e_battery_charge_today only routes on HYBRID_GEN1 today (see
-manifest.VALUE_SOURCES / #184), so the field is currently GEN1-effective and
-returns None on other DC models until that map widens.</p>
+the evidence gate; see manifest.py's module comment. Among DC models it also needs
+e_battery_charge_today to route (see manifest.VALUE_SOURCES / #184). HYBRID_GEN3
+routes it but is excluded: IR44 is total AC output there, so the result would be too
+high after AC charging and too low after PV charging (see
+manifest.ir44_includes_battery_output).</p>
 <p>Only daily is offered: the lifetime equivalent needs e_ac_charge_total, which
 single-phase firmware does not expose (three-phase only, IR1378/9).</p>
 <p>NOT monotonically increasing intraday — a grid-export burst can dip it — so
 consumers using state_class TOTAL_INCREASING MUST apply their own monotonic clamp
 (e.g. HA's monotonic=True path). Returns None if any input is unavailable or the
-pv term is unavailable for this model (AC/AIO).</p>
+pv term is unavailable for this model (AC/AIO), and on HYBRID_GEN3.</p>
 
     </div>
 
@@ -29279,11 +29300,11 @@ unknown (DTC unread).</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>givenergy_modbus/model/inverter.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1046</span>
-<span class="normal">1047</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1047</span>
 <span class="normal">1048</span>
 <span class="normal">1049</span>
-<span class="normal">1050</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">e_pv_day</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="normal">1050</span>
+<span class="normal">1051</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">e_pv_day</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Computes the total PV energy for the day, or None if either input is unavailable."""</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">e_pv1_day</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">e_pv2_day</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># type: ignore[attr-defined]</span>
         <span class="k">return</span> <span class="kc">None</span>
@@ -29314,10 +29335,10 @@ unknown (DTC unread).</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>givenergy_modbus/model/inverter.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1035</span>
-<span class="normal">1036</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1036</span>
 <span class="normal">1037</span>
-<span class="normal">1038</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@classmethod</span>
+<span class="normal">1038</span>
+<span class="normal">1039</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@classmethod</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">from_register_cache</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">register_cache</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"SinglePhaseInverter"</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Construct a SinglePhaseInverter from a RegisterCache."""</span>
     <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">SinglePhaseInverterRegisterGetter</span><span class="p">(</span><span class="n">register_cache</span><span class="p">)</span><span class="o">.</span><span class="n">build</span><span class="p">())</span>
@@ -29343,11 +29364,11 @@ unknown (DTC unread).</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>givenergy_modbus/model/inverter.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1040</span>
-<span class="normal">1041</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1041</span>
 <span class="normal">1042</span>
 <span class="normal">1043</span>
-<span class="normal">1044</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">p_pv</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="normal">1044</span>
+<span class="normal">1045</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">p_pv</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Computes the total PV power, or None if either input is unavailable."""</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">p_pv1</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">p_pv2</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># type: ignore[attr-defined]</span>
         <span class="k">return</span> <span class="kc">None</span>
@@ -29933,7 +29954,8 @@ unknown (DTC unread).</p>
 <span class="normal">1007</span>
 <span class="normal">1008</span>
 <span class="normal">1009</span>
-<span class="normal">1010</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">SinglePhaseInverterRegisterGetter</span><span class="p">(</span><span class="n">RegisterGetter</span><span class="p">):</span>
+<span class="normal">1010</span>
+<span class="normal">1011</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">SinglePhaseInverterRegisterGetter</span><span class="p">(</span><span class="n">RegisterGetter</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Structured format for all inverter attributes."""</span>
 
     <span class="n">REGISTER_LUT</span> <span class="o">=</span> <span class="p">{</span>
@@ -30428,7 +30450,8 @@ unknown (DTC unread).</p>
         <span class="c1"># models (sentinel cross-correlation, #174) — but on AC/ALL_IN_ONE they carry</span>
         <span class="c1"># the inverter's battery-discharge AC output instead (#293): see</span>
         <span class="c1"># _apply_field_identity below, which moves the decoded value across to</span>
-        <span class="c1"># e_inverter_out_today/_total on exactly those two models. Renamed from</span>
+        <span class="c1"># e_inverter_out_today/_total on exactly those two models. On HYBRID_GEN3 it also</span>
+        <span class="c1"># includes battery output (hass#309), but isn't moved. Renamed from</span>
         <span class="c1"># "e_inverter_out_day" / "e_inverter_out_total"; "day" is kept as a deprecated</span>
         <span class="c1"># @property alias for a release ("total" is now a real field, live on AC/AIO).</span>
         <span class="c1"># NB: this rename is single-phase only. ThreePhaseInverter has its OWN native</span>
@@ -30725,18 +30748,7 @@ this one rather than raising or merging.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>givenergy_modbus/model/inverter.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1632</span>
-<span class="normal">1633</span>
-<span class="normal">1634</span>
-<span class="normal">1635</span>
-<span class="normal">1636</span>
-<span class="normal">1637</span>
-<span class="normal">1638</span>
-<span class="normal">1639</span>
-<span class="normal">1640</span>
-<span class="normal">1641</span>
-<span class="normal">1642</span>
-<span class="normal">1643</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1643</span>
 <span class="normal">1644</span>
 <span class="normal">1645</span>
 <span class="normal">1646</span>
@@ -30753,7 +30765,18 @@ this one rather than raising or merging.</p>
 <span class="normal">1657</span>
 <span class="normal">1658</span>
 <span class="normal">1659</span>
-<span class="normal">1660</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+<span class="normal">1660</span>
+<span class="normal">1661</span>
+<span class="normal">1662</span>
+<span class="normal">1663</span>
+<span class="normal">1664</span>
+<span class="normal">1665</span>
+<span class="normal">1666</span>
+<span class="normal">1667</span>
+<span class="normal">1668</span>
+<span class="normal">1669</span>
+<span class="normal">1670</span>
+<span class="normal">1671</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""PEP 562 module attribute deprecation shim.</span>
 
 <span class="sd">    Serves two deprecated names — the pre-existing `Inverter` rename alias, and</span>
