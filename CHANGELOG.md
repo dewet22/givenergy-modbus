@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.17.0] - 2026-12-22
+
+### ✨ Added
+
+- allow battery pause writes on HYBRID_GEN2 and poll HR300 on ARM 920 (hass#293) ([3cd1e3a](https://github.com/dewet22/givenergy-modbus/commit/3cd1e3a326fe857237926e4f9afe87ccda6a17f8))
+
+### 🐛 Fixed
+
+- charge slot 2 is HR 243/244 on 10-slot models ([ce7cea1](https://github.com/dewet22/givenergy-modbus/commit/ce7cea113803b0b7319688369e9c732f71450db7))
+
 ## [2.16.1] - 2026-12-22
 
 ### 🐛 Fixed
