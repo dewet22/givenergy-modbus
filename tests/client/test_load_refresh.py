@@ -42,8 +42,8 @@ def _reqs(mock_execute) -> list[tuple]:
 async def test_load_config_single_phase():
     """Standard single-phase HYBRID requests the four base blocks only — no HR(300-359).
 
-    HR(300-359) holds AC-coupled-only config; polling it on a DC-coupled/hybrid model
-    causes a timeout → RefreshPartiallySucceeded → ConfigEntryNotReady in hass (#162).
+    Polling HR(300-359) on a model that doesn't answer it (e.g. HYBRID_GEN1) causes a
+    timeout → RefreshPartiallySucceeded → ConfigEntryNotReady in hass (#162).
     """
     client = _client_with_caps(Model.HYBRID)
     with patch.object(client, "_execute_reads", new_callable=AsyncMock) as mock_exec:
@@ -168,6 +168,7 @@ async def test_load_config_extended_slots():
 
     HYBRID_GEN3 is extended-slot only above firmware 302 (#293 Slice B) — pin the
     firmware above the boundary so this test keeps exercising the extended-slot path.
+    Battery pause is only polled on firmware 316, so there is no HR(300-359) read.
     """
     client = _client_with_caps(Model.HYBRID_GEN3, arm_firmware_version=303)
     with patch.object(client, "_execute_reads", new_callable=AsyncMock) as mock_exec:
@@ -179,6 +180,29 @@ async def test_load_config_extended_slots():
         _ir(120, 60),
         _hr(240, 60),
     ]
+
+
+@pytest.mark.parametrize(
+    ("arm_fw", "polled"),
+    [(None, False), (300, False), (302, False), (315, False), (316, True), (317, False), (399, False), (400, False)],
+)
+async def test_load_config_hybrid_gen3_pause_bank_is_firmware_gated(arm_fw, polled):
+    """Gen 3 polls HR(300-359) once, and only on firmware with evidence that it answers (#446).
+
+    An unanswered bank fails every load_config(), so unverified firmware must not poll it.
+    """
+    client = _client_with_caps(Model.HYBRID_GEN3, arm_firmware_version=arm_fw)
+    with patch.object(client, "_execute_reads", new_callable=AsyncMock) as mock_exec:
+        await client.load_config()
+    assert _reqs(mock_exec).count(_hr(300, 60)) == int(polled)
+
+
+async def test_load_config_hybrid_gen1_no_pause_bank():
+    """HYBRID_GEN1 times out on HR(300-359) (#162): no pause bank, even at firmware Gen 3 is polled on."""
+    client = _client_with_caps(Model.HYBRID_GEN1, arm_firmware_version=316)
+    with patch.object(client, "_execute_reads", new_callable=AsyncMock) as mock_exec:
+        await client.load_config()
+    assert _hr(300, 60) not in _reqs(mock_exec)
 
 
 async def test_load_config_residential_aio_no_1000_range():

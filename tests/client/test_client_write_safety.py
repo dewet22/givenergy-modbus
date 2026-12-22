@@ -177,7 +177,7 @@ def _pause_slot_requests():
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("model", "arm_fw"),
-    [(Model.ALL_IN_ONE, None), (Model.AC, 200), (Model.HYBRID_GEN1, 187)],
+    [(Model.ALL_IN_ONE, None), (Model.AC, 200), (Model.HYBRID_GEN1, 187), (Model.HYBRID_GEN3, 316)],
 )
 async def test_pause_mode_accepted_on_gated_models(model, arm_fw):
     """The pause-mode command clears the client gate where the manifest allows HR318."""
@@ -193,6 +193,9 @@ async def test_pause_mode_accepted_on_gated_models(model, arm_fw):
         (Model.AC, None),  # firmware unknown → fail closed
         (Model.HYBRID_GEN1, 186),  # below the Gen 1 real-time-control release
         (Model.HYBRID_GEN1, None),
+        (Model.HYBRID_GEN3, 315),  # either side of the only firmware with evidence
+        (Model.HYBRID_GEN3, 317),
+        (Model.HYBRID_GEN3, None),
         (Model.HYBRID_GEN2, 999),  # no evidence yet
         (Model.HYBRID_HV_GEN3, 999),
         (Model.GATEWAY, 999),
@@ -213,9 +216,20 @@ async def test_undetected_rejects_pause_mode():
 
 
 @pytest.mark.asyncio
-async def test_pause_slot_accepted_on_all_in_one():
-    client = _client(PlantCapabilities(device_type=Model.ALL_IN_ONE))
+@pytest.mark.parametrize(("model", "arm_fw"), [(Model.ALL_IN_ONE, None), (Model.HYBRID_GEN3, 316)])
+async def test_pause_slot_accepted_on_gated_models(model, arm_fw):
+    client = _client(PlantCapabilities(device_type=model, arm_firmware_version=arm_fw))
     await client.one_shot_command(_pause_slot_requests(), dry_run=True)  # must not raise
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("model", "arm_fw"), [(Model.HYBRID_GEN3, 315), (Model.HYBRID_GEN3, 317), (Model.HYBRID_GEN3, None)]
+)
+async def test_pause_slot_rejected_off_gate(model, arm_fw):
+    client = _client(PlantCapabilities(device_type=model, arm_firmware_version=arm_fw))
+    with pytest.raises(InvalidPduState, match=r"HR\(319\)"):
+        await client.one_shot_command(_pause_slot_requests(), dry_run=True)
 
 
 @pytest.mark.asyncio
