@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -29,10 +29,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.484c7ddc.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1369,12 +1369,12 @@ attribute renames.</p>
 <span class="kn">from</span><span class="w"> </span><span class="nn">givenergy_modbus.model.inverter</span><span class="w"> </span><span class="kn">import</span> <span class="n">Model</span>
 
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
-    <span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">host</span><span class="o">=</span><span class="s2">&quot;192.168.99.99&quot;</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="mi">8899</span><span class="p">)</span>
+    <span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">host</span><span class="o">=</span><span class="s2">"192.168.99.99"</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="mi">8899</span><span class="p">)</span>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span>
 
     <span class="c1"># Detect the topology once, then read the config banks (needed for slot_map).</span>
     <span class="c1"># load_config()/refresh() raise RefreshPartiallySucceeded / RefreshFailed on</span>
-    <span class="c1"># read failures — see &quot;Polling the plant&quot; below for handling.</span>
+    <span class="c1"># read failures — see "Polling the plant" below for handling.</span>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">detect</span><span class="p">()</span>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">load_config</span><span class="p">()</span>
     <span class="n">plant</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">plant</span>
@@ -1420,7 +1420,7 @@ distinguish can catch that.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">givenergy_modbus.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">RefreshFailed</span><span class="p">,</span> <span class="n">RefreshPartiallySucceeded</span>
 
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
-    <span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">host</span><span class="o">=</span><span class="s2">&quot;192.168.99.99&quot;</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="mi">8899</span><span class="p">)</span>
+    <span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">host</span><span class="o">=</span><span class="s2">"192.168.99.99"</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="mi">8899</span><span class="p">)</span>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">detect</span><span class="p">()</span>
 
@@ -1434,7 +1434,7 @@ distinguish can catch that.</p>
             <span class="n">plant</span> <span class="o">=</span> <span class="kc">None</span>                       <span class="c1"># mark unavailable; maybe reconnect</span>
 
         <span class="k">if</span> <span class="n">plant</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>                  <span class="c1"># full or partial success</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SOC: </span><span class="si">{</span><span class="n">plant</span><span class="o">.</span><span class="n">batteries</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">soc</span><span class="si">}</span><span class="s2">%&quot;</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SOC: </span><span class="si">{</span><span class="n">plant</span><span class="o">.</span><span class="n">batteries</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">soc</span><span class="si">}</span><span class="s2">%"</span><span class="p">)</span>
         <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">15</span><span class="p">)</span>
 </code></pre></div>
 <blockquote>
@@ -1782,6 +1782,16 @@ case-by-case.</p>
 <td></td>
 </tr>
 <tr>
+<td><code>set_charge_slot_target_soc(idx, soc, slot_map)</code></td>
+<td>SOC (4–100%) at which charge slot <code>idx</code> (1–2) stops; All-in-One only (HR 242/245); slot 2's governing time window unverified</td>
+<td></td>
+</tr>
+<tr>
+<td><code>set_discharge_slot_target_soc(idx, soc, slot_map)</code></td>
+<td>SOC (4–100%) at which discharge slot <code>idx</code> (1–2) stops; All-in-One only (HR 272/275); slot 2's governing time window unverified</td>
+<td></td>
+</tr>
+<tr>
 <td><code>set_export_slot(idx, slot)</code></td>
 <td>Set export slot <code>idx</code> (1–3), or clear if <code>None</code></td>
 <td>▣ ems</td>
@@ -2045,12 +2055,12 @@ share-safe export.</p>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">givenergy_modbus.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">RefreshError</span>
 
-<span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s2">&quot;capture.txt&quot;</span><span class="p">,</span> <span class="s2">&quot;w&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+<span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s2">"capture.txt"</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">write_line</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">frame</span><span class="p">):</span>
-        <span class="n">ts</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">&quot;microseconds&quot;</span><span class="p">)</span>
-        <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">direction</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">frame</span><span class="o">.</span><span class="n">hex</span><span class="p">()</span><span class="si">}</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">ts</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"microseconds"</span><span class="p">)</span>
+        <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">direction</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">frame</span><span class="o">.</span><span class="n">hex</span><span class="p">()</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">f</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
-    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="s2">&quot;inverter.local&quot;</span><span class="p">,</span> <span class="mi">8899</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">Client</span><span class="p">(</span><span class="s2">"inverter.local"</span><span class="p">,</span> <span class="mi">8899</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
         <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">detect</span><span class="p">()</span>
 
         <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">poll</span><span class="p">():</span>
@@ -2077,7 +2087,7 @@ empty-slot scan on next start.</p>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="n">caps</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">detect</span><span class="p">()</span>
-<span class="n">Path</span><span class="p">(</span><span class="s2">&quot;~/.givenergy-caps.json&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">caps</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()))</span>
+<span class="n">Path</span><span class="p">(</span><span class="s2">"~/.givenergy-caps.json"</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">caps</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()))</span>
 </code></pre></div>
 <p>On next start, hand the previously-captured caps back via <code>prior=</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
@@ -2086,7 +2096,7 @@ empty-slot scan on next start.</p>
 <span class="kn">from</span><span class="w"> </span><span class="nn">givenergy_modbus.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlantTopologyMismatch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">givenergy_modbus.model.plant</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlantCapabilities</span>
 
-<span class="n">stored</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;~/.givenergy-caps.json&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+<span class="n">stored</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"~/.givenergy-caps.json"</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
 <span class="n">prior</span> <span class="o">=</span> <span class="n">PlantCapabilities</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span>
 
 <span class="k">try</span><span class="p">:</span>
@@ -2104,12 +2114,12 @@ inverter's device_type has changed — <code>detect()</code> raises <code>PlantT
 itself; storage location and lifecycle are entirely the caller's responsibility.</p>
 <p>The serialised form is stable and includes a <code>schema_version</code> field:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
-<span class="w">  </span><span class="nt">&quot;schema_version&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;device_type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;HYBRID&quot;</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;inverter_address&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0x11&quot;</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">&quot;meter_addresses&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;0x01&quot;</span><span class="p">],</span>
-<span class="w">  </span><span class="nt">&quot;lv_battery_addresses&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;0x32&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;0x33&quot;</span><span class="p">],</span>
-<span class="w">  </span><span class="nt">&quot;bcu_stacks&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="w">  </span><span class="nt">"schema_version"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"device_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"HYBRID"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"inverter_address"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0x11"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"meter_addresses"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"0x01"</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"lv_battery_addresses"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"0x32"</span><span class="p">,</span><span class="w"> </span><span class="s2">"0x33"</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"bcu_stacks"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
 <span class="p">}</span>
 </code></pre></div>
 <p><code>inverter_address</code> is <code>0x11</code> for every model. (<code>AC</code> and <code>HYBRID_GEN1</code> hardware
@@ -2190,10 +2200,10 @@ a one-off <code>PlantTopologyMismatch</code>.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.indexes", "navigation.instant", "navigation.tabs.sticky"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.indexes", "navigation.instant", "navigation.tabs.sticky"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.79ae519e.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

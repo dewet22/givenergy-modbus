@@ -19,7 +19,7 @@
       
       
       <link rel="icon" href="assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -27,10 +27,10 @@
       
     
     
-      <link rel="stylesheet" href="assets/stylesheets/main.484c7ddc.min.css">
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -51,7 +51,7 @@
     
       <link rel="stylesheet" href="assets/_mkdocstrings.css">
     
-    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1009,7 +1009,7 @@ which you send via <code>one_shot_command</code> or <code>execute</code>:</p>
 <span class="kn">from</span><span class="w"> </span><span class="nn">givenergy_modbus.model.inverter</span><span class="w"> </span><span class="kn">import</span> <span class="n">Model</span>
 
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
-    <span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">host</span><span class="o">=</span><span class="s2">&quot;192.168.99.99&quot;</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="mi">8899</span><span class="p">)</span>
+    <span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">host</span><span class="o">=</span><span class="s2">"192.168.99.99"</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="mi">8899</span><span class="p">)</span>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span>
 
     <span class="c1"># Detect the topology once, then read the config banks (needed for slot_map)</span>
@@ -1026,26 +1026,26 @@ which you send via <code>one_shot_command</code> or <code>execute</code>:</p>
     <span class="c1"># set the inverter to charge from excess solar and discharge to meet demand</span>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">commands</span><span class="o">.</span><span class="n">set_mode_dynamic</span><span class="p">())</span>
 
-    <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">inverter_serial_number</span> <span class="o">==</span> <span class="s1">&#39;SA1234G567&#39;</span>
+    <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">inverter_serial_number</span> <span class="o">==</span> <span class="s1">'SA1234G567'</span>
     <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">model</span> <span class="o">==</span> <span class="n">Model</span><span class="o">.</span><span class="n">HYBRID</span>
     <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">enable_charge_target</span>
     <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">charge_slot_1</span> <span class="o">==</span> <span class="n">TimeSlot</span><span class="o">.</span><span class="n">from_components</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">30</span><span class="p">)</span>
     <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">model_dump</span><span class="p">()</span> <span class="o">==</span> <span class="p">{</span>
-        <span class="s1">&#39;serial_number&#39;</span><span class="p">:</span> <span class="s1">&#39;SA1234G567&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;device_type_code&#39;</span><span class="p">:</span> <span class="s1">&#39;3001&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;charge_slot_1&#39;</span><span class="p">:</span> <span class="n">TimeSlot</span><span class="o">.</span><span class="n">from_components</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">30</span><span class="p">),</span>
+        <span class="s1">'serial_number'</span><span class="p">:</span> <span class="s1">'SA1234G567'</span><span class="p">,</span>
+        <span class="s1">'device_type_code'</span><span class="p">:</span> <span class="s1">'3001'</span><span class="p">,</span>
+        <span class="s1">'charge_slot_1'</span><span class="p">:</span> <span class="n">TimeSlot</span><span class="o">.</span><span class="n">from_components</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">30</span><span class="p">),</span>
         <span class="o">...</span>
     <span class="p">}</span>
-    <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">()</span> <span class="o">==</span> <span class="s1">&#39;{&quot;serial_number&quot;: &quot;SA1234G567&quot;, &quot;device_type_code&quot;: &quot;3001&quot;, ...&#39;</span>
+    <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">inverter</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">()</span> <span class="o">==</span> <span class="s1">'{"serial_number": "SA1234G567", "device_type_code": "3001", ...'</span>
 
-    <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">batteries</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">serial_number</span> <span class="o">==</span> <span class="s1">&#39;BG1234G567&#39;</span>
+    <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">batteries</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">serial_number</span> <span class="o">==</span> <span class="s1">'BG1234G567'</span>
     <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">batteries</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">v_cell_01</span> <span class="o">==</span> <span class="mf">3.117</span>
     <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">batteries</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">model_dump</span><span class="p">()</span> <span class="o">==</span> <span class="p">{</span>
-        <span class="s1">&#39;bms_firmware_version&#39;</span><span class="p">:</span> <span class="mi">3005</span><span class="p">,</span>
-        <span class="s1">&#39;cap_design&#39;</span><span class="p">:</span> <span class="mf">160.0</span><span class="p">,</span>
+        <span class="s1">'bms_firmware_version'</span><span class="p">:</span> <span class="mi">3005</span><span class="p">,</span>
+        <span class="s1">'cap_design'</span><span class="p">:</span> <span class="mf">160.0</span><span class="p">,</span>
         <span class="o">...</span>
     <span class="p">}</span>
-    <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">batteries</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">()</span> <span class="o">==</span> <span class="s1">&#39;{&quot;serial_number&quot;: &quot;BG1234G567&quot;, &quot;v_cell_01&quot;: 3.117, ...&#39;</span>
+    <span class="k">assert</span> <span class="n">plant</span><span class="o">.</span><span class="n">batteries</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">()</span> <span class="o">==</span> <span class="s1">'{"serial_number": "BG1234G567", "v_cell_01": 3.117, ...'</span>
 
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 
@@ -1124,10 +1124,10 @@ the <a href="https://github.com/waynerv/cookiecutter-pypackage">waynerv/cookiecu
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.indexes", "navigation.instant", "navigation.tabs.sticky"], "search": "assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.indexes", "navigation.instant", "navigation.tabs.sticky"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="assets/javascripts/bundle.79ae519e.min.js"></script>
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
