@@ -71,25 +71,23 @@ _FRAME_MARKER = bytes.fromhex("59590001")
 
 # Fail-closed scrub for capture bytes the FrameRedactor can't decode (undecodable frames,
 # inter-frame garbage, a partial frame at stream end). Those bytes have no type to redact
-# by, so anything shaped like a GE serial keeps its prefix + date with the unit digits
-# zeroed (as Converter.redact_serial does for decoded fields), and anything shaped like an
-# IPv4 address has every digit zeroed. Both keep the byte length, so frames stay well formed.
-# An undecodable LAN-config broadcast leaked a dongle serial and its IPs this way
-# (britkat1980/giv_tcp#668). Over-matching in binary data only zeroes a few extra bytes.
-_SCRUB_SERIAL_RE = re.compile(rb"([A-Z]{2}\d{4}[A-Z])\d{3}")
-_SCRUB_EMS_SERIAL_RE = re.compile(rb"([A-Z]{3}\d{4})\d{3}")
-_SCRUB_IPV4_RE = re.compile(rb"(?<![\d.])\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(?![\d.])")
+# by, so every ASCII digit is zeroed, which keeps the byte length and frames well formed.
+# Zeroing digits rather than matching serial- or IP-shaped tokens means a damaged separator
+# or a frame boundary cutting through a token can't leave one intact. An undecodable
+# LAN-config broadcast leaked a dongle serial and its IPs (britkat1980/giv_tcp#668).
 _SCRUB_DIGIT_RE = re.compile(rb"\d")
-# Longest token the scrub matches (a dotted quad, 15 bytes). Undecoded bytes held back at a
-# chunk boundary must cover it, so a token split across two reads is still scrubbed whole.
-_SCRUB_HOLDBACK = 15
+
+
+# MBAP header kept verbatim when scrubbing something that starts with a frame marker:
+# marker[4] + length[2] + unit id[1] + function code[1]. Its bytes can fall in 0x30-0x39, and
+# zeroing them would corrupt the frame's structure.
+_MBAP_HEADER_LEN = 8
 
 
 def _scrub_undecoded(data: bytes) -> bytes:
-    """Zero serial unit digits and IPv4 digits in bytes the redactor couldn't decode."""
-    data = _SCRUB_SERIAL_RE.sub(lambda m: m.group(1) + b"000", data)
-    data = _SCRUB_EMS_SERIAL_RE.sub(lambda m: m.group(1) + b"000", data)
-    return _SCRUB_IPV4_RE.sub(lambda m: _SCRUB_DIGIT_RE.sub(b"0", m.group(0)), data)
+    """Zero every ASCII digit in bytes the redactor couldn't decode, sparing a leading MBAP header."""
+    head = data[:_MBAP_HEADER_LEN] if data.startswith(_FRAME_MARKER) else b""
+    return head + _SCRUB_DIGIT_RE.sub(b"0", data[len(head) :])
 
 
 # Floor for the "producer hasn't sent our frame yet" safety-net timeout. The actual wait
@@ -121,9 +119,9 @@ class FrameRedactor:
     and re-encodes with a freshly-computed CRC.
 
     Any bytes that cannot be decoded — ``InvalidFrame`` results, inter-frame garbage,
-    or a partial frame held at stream end — fail closed: they are emitted with anything
-    shaped like a serial number or an IPv4 address scrubbed (``_scrub_undecoded``), which
-    keeps their length, and a log message. Nothing on the wire is ever dropped: the
+    or a partial frame held at stream end — fail closed: they are emitted with every
+    ASCII digit zeroed (``_scrub_undecoded``), which keeps their length, and a log
+    message. Nothing on the wire is ever dropped: the
     capture is always complete.
 
     Not thread-safe; use one instance per capture direction.
@@ -154,14 +152,11 @@ class FrameRedactor:
         while self._buf:
             marker_pos = self._buf.find(_FRAME_MARKER)
             if marker_pos < 0:
-                # No frame marker in buffer — hold back the tail (a split marker, or a
-                # serial/IP split across reads, could complete with the next chunk) and
-                # emit the rest scrubbed. Scrub the whole buffer before cutting, so a
-                # token straddling the cut is matched whole.
-                keep = max(len(_FRAME_MARKER) - 1, _SCRUB_HOLDBACK)
+                # No frame marker in buffer — keep the last 3 bytes (a split marker
+                # could arrive next chunk) and emit the rest scrubbed.
+                keep = len(_FRAME_MARKER) - 1
                 if len(self._buf) > keep:
-                    scrubbed = _scrub_undecoded(self._buf)
-                    garbage, self._buf = scrubbed[:-keep], scrubbed[-keep:]
+                    garbage, self._buf = _scrub_undecoded(self._buf[:-keep]), self._buf[-keep:]
                     _logger.debug("FrameRedactor: %db pre-marker garbage emitted scrubbed", len(garbage))
                     out += garbage
                 break
@@ -201,7 +196,7 @@ class FrameRedactor:
 
         # TX frames are ClientOutgoingMessage (requests); RX frames are
         # ClientIncomingMessage (responses/heartbeats).  Using the wrong decoder
-        # silently falls through to the undecodable path, which only pattern-scrubs
+        # silently falls through to the undecodable path, which only digit-scrubs
         # rather than redacting by type.  Pass the right decoder by direction.
         decoder_class = ClientOutgoingMessage if self._direction == "tx" else ClientIncomingMessage
         try:
@@ -1547,10 +1542,10 @@ class Client:
         serial-bearing fields (envelope serials, C.serial-tagged register values,
         LAN-config IPs) are zeroed by type, and the frame is re-encoded with a
         freshly-computed CRC. Frames that cannot be decoded (unknown function codes,
-        malformed/truncated frames) fail closed: anything in them shaped like a serial
-        number or an IPv4 address is zeroed, keeping the frame's length, and a message
-        is logged — they are never dropped. The sink sees complete frames (one call per
-        complete frame) rather than raw socket chunks.
+        malformed/truncated frames) fail closed: every ASCII digit in them is zeroed,
+        keeping the frame's length, and a message is logged — they are never dropped.
+        The sink sees complete frames (one call per complete frame) rather than raw
+        socket chunks.
 
         Runs alongside the normal refresh loop — does not suspend reads or writes,
         just tees a copy of each frame to *sink*. Only one capture may run on a

@@ -373,7 +373,7 @@ def test_frame_redactor_lan_config_broadcast_redacted_whatever_the_layout(pad, c
 
 
 def test_frame_redactor_scrubs_undecodable_frame():
-    """An undecodable frame fails closed: serial- and IP-shaped text is zeroed, length kept (giv_tcp#668)."""
+    """An undecodable frame fails closed: every digit is zeroed, header and length kept (giv_tcp#668)."""
     import struct
 
     inner = b"\x00\x01" + b"WO2315G123" + b"\x00" + b"EMS2522018" + b"\x00ip=192.168.1.50;\x00\x00"
@@ -383,17 +383,17 @@ def test_frame_redactor_scrubs_undecodable_frame():
     out = r.feed(frame) + r.flush()
 
     assert len(out) == len(frame)
-    assert b"WO2315G000" in out and b"WO2315G123" not in out
-    assert b"EMS2522000" in out and b"EMS2522018" not in out
+    assert out[:8] == frame[:8]
+    assert b"WO0000G000" in out and b"EMS0000000" in out
     assert b"ip=000.000.0.00;" in out
 
 
 def test_frame_redactor_scrubs_garbage_split_across_reads():
-    """Serial/IP text in garbage is scrubbed even when a read boundary splits it."""
+    """Digits in garbage are scrubbed even when a read boundary splits a serial or IP."""
     r = FrameRedactor()
     out = r.feed(b"\x00" * 20 + b"WO2315G1") + r.feed(b"23 at 192.16") + r.feed(b"8.1.50 \x00") + r.flush()
 
-    assert b"WO2315G000" in out and b"WO2315G123" not in out
+    assert b"WO0000G000" in out
     assert b"000.000.0.00" in out and b"192" not in out
 
 
@@ -577,3 +577,32 @@ async def test_capture_frames_flushes_held_tail_on_close(monkeypatch):
 
     assert ("rx", b"tail-rx") in emitted
     assert ("tx", b"tail-tx") in emitted
+
+
+def test_frame_redactor_scrubs_broadcast_with_damaged_separator():
+    """A broadcast whose CSV separator is corrupted no longer decodes; its IPs are still zeroed."""
+    frame = bytearray(_lan_config_frame(b"WO2315G123", b"\x00" * 8, _LIVE_CSV_192))
+    comma = frame.index(b",", 8 + 10 + 8)
+    frame[comma] = ord(".")
+    r = FrameRedactor()
+    out = r.feed(bytes(frame)) + r.flush()
+
+    assert len(out) == len(frame)
+    assert not any(chr(b).isdigit() and b != ord("0") for b in out[8:])
+
+
+def test_frame_redactor_scrubs_token_cut_by_short_length_field():
+    """An understated MBAP length cutting the gateway IP still leaves no digit intact.
+
+    The cut splits the IP across the frame and the bytes after it; both halves are scrubbed.
+    """
+    import struct
+
+    frame = bytearray(_lan_config_frame(b"WO2315G123", b"\x00" * 8, _LIVE_CSV_192))
+    cut = frame.rindex(b".") - 1  # inside the gateway's last dotted group
+    struct.pack_into(">H", frame, 4, cut - 6)
+    r = FrameRedactor()
+    out = r.feed(bytes(frame)) + r.flush()
+
+    assert len(out) == len(frame)
+    assert not any(chr(b).isdigit() and b != ord("0") for b in out[8:])
