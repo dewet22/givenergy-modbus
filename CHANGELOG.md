@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.14.0] - 2026-12-22
+
+### ✨ Added
+
+- Plant.number_battery_modules counts modules on any battery architecture (#434) ([c42578e](https://github.com/dewet22/givenergy-modbus/commit/c42578eb3b843709a70ec8eeb4e48130d5a1b15d))
+
+### 🐛 Fixed
+
+- observe exception responses the client never routes (#421) ([f7d8ff5](https://github.com/dewet22/givenergy-modbus/commit/f7d8ff5f1844017f4032b461e64e268990ac89af))
+- route HYBRID_GEN1 ARM 451 battery energy to alt1 (hass#321) (#429) ([925b27a](https://github.com/dewet22/givenergy-modbus/commit/925b27aee75414251a01f3495ff1525351b66156))
+
+### 🔧 Maintenance
+
+- add read-only probe for battery register coverage (#417) ([9a82c19](https://github.com/dewet22/givenergy-modbus/commit/9a82c1915e655d3a39189ac8d48bedbd9c0beaae))
+- pin core metadata to 2.4 so twine check passes ([0367ad7](https://github.com/dewet22/givenergy-modbus/commit/0367ad734717b27fbd193c3293f5690fa879eb02))
+- remove the retired coordination inbox hooks ([043bf29](https://github.com/dewet22/givenergy-modbus/commit/043bf29f1828600a31f80714b5fcf688441be62f))
+- drop the broken guard-release-commands hook ([3866be2](https://github.com/dewet22/givenergy-modbus/commit/3866be2aef3ac3a5313e9f06407c0f4ef9da1ced))
+- bump pip in the uv group across 1 directory (#394) ([7d5d106](https://github.com/dewet22/givenergy-modbus/commit/7d5d10673a59ecdd2cc372fea0e5ebd660f8fcf0))
+- update twine requirement from <7,>=6.0.0 to >=6.0.0,<8 (#418) ([442c221](https://github.com/dewet22/givenergy-modbus/commit/442c2218f361c028776d91a13f04c3cbcbd376d3))
+- bump github/codeql-action from 4 to 4.37.4 (#419) ([3741e56](https://github.com/dewet22/givenergy-modbus/commit/3741e56d494fdf57e236465b582317d05c194ed9))
+- bump pypa/gh-action-pypi-publish from 1.14.0 to 1.14.3 (#420) ([6c1f738](https://github.com/dewet22/givenergy-modbus/commit/6c1f738842b1a79ad9d8f23db01cb9e0429c015f))
+- bump astral-sh/setup-uv from 8.3.2 to 10.4.2 (#425) ([a067110](https://github.com/dewet22/givenergy-modbus/commit/a0671104d2c35b69f628abd8c47b4bdd6e137999))
+- bump codecov/codecov-action from 7.0.0 to 7.1.1 (#426) ([2f76b33](https://github.com/dewet22/givenergy-modbus/commit/2f76b333c13987a42efa8be90568eecb9e38f109))
+- sync uv.lock with the twine <8 requirement ([ba01dcc](https://github.com/dewet22/givenergy-modbus/commit/ba01dccd75fe750197a9ea833a09c843d8692972))
+- bump softprops/action-gh-release from 3.0.2 to 3.0.6 (#424) ([38bab98](https://github.com/dewet22/givenergy-modbus/commit/38bab98674f6a506558779ec422d601daafc039d))
+
 ## [2.13.0] - 2026-08-03
 
 ### 🐛 Fixed
