@@ -73,15 +73,16 @@ Accessed via `Client.one_shot_command()`.  All registers below are in
 | 112 | `battery_discharge_limit` | Battery discharge power limit | 0–100 % of rated |
 | 114 | `battery_discharge_min_power_reserve` | Minimum discharge power reserve | 4–100 % |
 | 29 | `battery_calibration_stage` | SOC force-adjust | 0 (Stop), 1 (Start), 3 (Charge Only) |
-| 242 / 245 | `charge_target_soc_1` / `_2` | AC charge 1/2 upper SOC % limit | 4–100 %; All-in-One only (hass#319); slot 2's governing time window (HR31/32 vs HR243/244) unverified |
-| 272 / 275 | `discharge_target_soc_1` / `_2` | DC discharge 1/2 lower SOC % limit | 4–100 %; All-in-One only (hass#319); slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified |
+| 242 / 245 | `charge_target_soc_1` / `_2` | AC charge 1/2 upper SOC % limit | 4–100 %; All-in-One only (hass#319) |
+| 272 / 275 | `discharge_target_soc_1` / `_2` | DC discharge 1/2 lower SOC % limit | 4–100 %; All-in-One only (hass#319); slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified (#451) |
 
 ### Charge slots 1–10
 
 | HR (start / end) | Field names | Notes |
 |---|---|---|
 | 94 / 95 | `charge_slot_1_start` / `_end` | HHMM format |
-| 31 / 32 | `charge_slot_2_start` / `_end` | |
+| 31 / 32 | `charge_slot_2_start` / `_end` | 2-slot models only |
+| 243 / 244 | `charge_slot_2_start` / `_end` | 10-slot models (`has_extended_slots`); HR 31/32 is refused there |
 | 246 / 247 | `charge_slot_3_start` / `_end` | |
 | 249 / 250 | `charge_slot_4_start` / `_end` | |
 | 252 / 253 | `charge_slot_5_start` / `_end` | |
