@@ -487,6 +487,7 @@ def test_battery_pause_writable_models_at_gen3_firmware():
         Model.ALL_IN_ONE,
         Model.AC,
         Model.HYBRID_GEN1,
+        Model.HYBRID_GEN2,
         Model.HYBRID_GEN3,
     }
 
@@ -692,7 +693,8 @@ def test_battery_pause_registers_are_in_no_base_set():
         (Model.HYBRID_GEN1, None, set()),
         (Model.HYBRID_GEN3, None, set()),
         # No evidence yet, or no pause function at all.
-        (Model.HYBRID_GEN2, 999, set()),
+        (Model.HYBRID_GEN2, 920, {318, 319, 320}),
+        (Model.HYBRID_GEN2, None, {318, 319, 320}),  # model-level, like the All-in-One
         (Model.HYBRID_HV_GEN3, 999, set()),
         (Model.GATEWAY, 999, set()),
         (Model.AC_3PH, 999, set()),
@@ -711,3 +713,27 @@ def test_battery_pause_write_registers(model, arm_fw, expected):
     assert battery_pause_write_registers(model, arm_fw) == frozenset(expected)
     # And the gate result is exactly what write_safe_registers() adds for pause.
     assert write_safe_registers(model, arm_fw) & {318, 319, 320} == frozenset(expected)
+
+
+@pytest.mark.parametrize(("arm_fw", "polled"), [(None, False), (919, False), (920, True), (921, False)])
+def test_gen2_polls_hr300_only_on_the_firmware_seen_to_answer(arm_fw, polled):
+    """One Gen 2 on ARM 920 answered HR(300,60) (hass#293); other firmware isn't polled."""
+    from givenergy_modbus.model.manifest import LOAD_CONFIG_RANGES, RegisterRange, gated_ranges
+
+    assert has_capability("polls_hr300_for_pause", Model.HYBRID_GEN2, arm_fw) is polled
+    expected = [RegisterRange("HR", 300, 60)] if polled else []
+    assert gated_ranges(LOAD_CONFIG_RANGES, Model.HYBRID_GEN2, arm_fw) == expected
+    # Writes don't depend on the read gate on Gen 2.
+    assert battery_pause_write_registers(Model.HYBRID_GEN2, arm_fw) == {318, 319, 320}
+
+
+def test_firmware_gated_capability_fails_closed_without_a_model_row(monkeypatch):
+    """A model added to a firmware-gated capability without its firmware row isn't polled."""
+    from givenergy_modbus.model import manifest
+
+    monkeypatch.setitem(
+        manifest.CAPABILITIES,
+        "polls_hr300_for_pause",
+        manifest.CAPABILITIES["polls_hr300_for_pause"] | {Model.HYBRID_GEN4},
+    )
+    assert has_capability("polls_hr300_for_pause", Model.HYBRID_GEN4, 999) is False

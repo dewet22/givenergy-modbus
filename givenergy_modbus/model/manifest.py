@@ -231,10 +231,10 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
     "has_ac_config_block": frozenset({Model.AC, Model.AC_3PH, Model.ALL_IN_ONE}),
     # DC hybrids that DO answer the HR(300-359) block, polled for the battery pause
     # registers (HR318-320). Firmware-gated below: verified on one HYBRID_GEN3 (ARM fw
-    # 316, #446). A read capability only: pause writes are gated by
+    # 316, #446) and one HYBRID_GEN2 (ARM fw 920, hass#293). A read capability only: pause writes are gated by
     # battery_pause_write_registers(). Separate from has_ac_config_block so a DC hybrid
     # doesn't gain writes to the AC-output controls (HR311/313/314/317), unverified there.
-    "polls_hr300_for_pause": frozenset({Model.HYBRID_GEN3}),
+    "polls_hr300_for_pause": frozenset({Model.HYBRID_GEN2, Model.HYBRID_GEN3}),
     # Models with a *readable* Smart Load slot block at HR(540-599). Deliberately
     # empty — no model has been confirmed to return data on real hardware; HYBRID_GEN1
     # is confirmed to time out on the read (#179). Gate off until a capture confirms.
@@ -276,10 +276,20 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
 # slot registers read back after a write.
 _HYBRID_GEN3_PAUSE_FIRMWARE = range(316, 317)
 
-# Capabilities that also need a known ARM firmware in range; all others depend on the
-# model alone. Polling a bank the inverter doesn't answer fails every load_config().
-_CAPABILITY_FIRMWARE_GATES: dict[str, range] = {
-    "polls_hr300_for_pause": _HYBRID_GEN3_PAUSE_FIRMWARE,
+# ARM firmware on which HYBRID_GEN2 is trusted to answer HR(300,60), for the read only. One
+# unit on fw 920 answered with real data (rated power 3600 W at HR308, a 05:30-07:29 pause
+# slot at HR319/320; hass#293). Pause writes on GEN2 don't depend on this: see
+# _BATTERY_PAUSE_WRITE_GATES. Widen when another version is confirmed to answer the bank.
+_HYBRID_GEN2_HR300_FIRMWARE = range(920, 921)
+
+# Capabilities that also need a known ARM firmware in range, per model; all others depend
+# on the model alone. A model in a gated capability's set but missing its row here fails
+# closed. Polling a bank the inverter doesn't answer fails every load_config().
+_CAPABILITY_FIRMWARE_GATES: dict[str, dict[Model, range]] = {
+    "polls_hr300_for_pause": {
+        Model.HYBRID_GEN2: _HYBRID_GEN2_HR300_FIRMWARE,
+        Model.HYBRID_GEN3: _HYBRID_GEN3_PAUSE_FIRMWARE,
+    },
 }
 
 
@@ -296,8 +306,11 @@ def has_capability(name: str, model: Model | None, arm_fw: int | None = None) ->
     """
     if model not in CAPABILITIES[name]:
         return False
-    fw_range = _CAPABILITY_FIRMWARE_GATES.get(name)
-    return fw_range is None or (arm_fw is not None and arm_fw in fw_range)
+    gates = _CAPABILITY_FIRMWARE_GATES.get(name)
+    if gates is None:
+        return True
+    fw_range = gates.get(model)  # type: ignore[arg-type]  # model is not None here
+    return fw_range is not None and arm_fw is not None and arm_fw in fw_range
 
 
 # Models using the extended 10-slot map (HR 240-299 for slots 3-10). Relocated from
@@ -528,10 +541,17 @@ WRITE_SAFE_BATTERY_PAUSE_SLOT: frozenset[int] = frozenset({319, 320})  # BATTERY
 #   HYBRID_GEN3 — on one unit on ARM fw 316: PAUSE_DISCHARGE stopped the battery and
 #                 DISABLED resumed it, and a changed slot read back (#446). Firmware gate
 #                 shared with the read, see _HYBRID_GEN3_PAUSE_FIRMWARE.
+#   HYBRID_GEN2 — pause mode + slot. GivTCP writes all three on Gen 2 with no firmware
+#                 gate, as its 3.5 release did, and owners use pause mode there
+#                 (britkat1980/giv_tcp#719); a Gen 2 on ARM fw 920 reads back a real slot
+#                 window (hass#293). No library capture of a write yet. Not firmware-gated:
+#                 the read is gated separately (_HYBRID_GEN2_HR300_FIRMWARE), so other
+#                 firmware can write pause without polling it back.
 _BATTERY_PAUSE_WRITE_GATES: dict[Model, tuple[range | None, frozenset[int]]] = {
     Model.ALL_IN_ONE: (None, WRITE_SAFE_BATTERY_PAUSE_MODE | WRITE_SAFE_BATTERY_PAUSE_SLOT),
     Model.AC: (range(200, 1 << 16), WRITE_SAFE_BATTERY_PAUSE_MODE),
     Model.HYBRID_GEN1: (range(187, 500), WRITE_SAFE_BATTERY_PAUSE_MODE),
+    Model.HYBRID_GEN2: (None, WRITE_SAFE_BATTERY_PAUSE_MODE | WRITE_SAFE_BATTERY_PAUSE_SLOT),
     Model.HYBRID_GEN3: (_HYBRID_GEN3_PAUSE_FIRMWARE, WRITE_SAFE_BATTERY_PAUSE_MODE | WRITE_SAFE_BATTERY_PAUSE_SLOT),
 }
 

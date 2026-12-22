@@ -177,7 +177,14 @@ def _pause_slot_requests():
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("model", "arm_fw"),
-    [(Model.ALL_IN_ONE, None), (Model.AC, 200), (Model.HYBRID_GEN1, 187), (Model.HYBRID_GEN3, 316)],
+    [
+        (Model.ALL_IN_ONE, None),
+        (Model.AC, 200),
+        (Model.HYBRID_GEN1, 187),
+        (Model.HYBRID_GEN2, 920),
+        (Model.HYBRID_GEN2, None),  # model-level row, like the All-in-One
+        (Model.HYBRID_GEN3, 316),
+    ],
 )
 async def test_pause_mode_accepted_on_gated_models(model, arm_fw):
     """The pause-mode command clears the client gate where the manifest allows HR318."""
@@ -196,7 +203,6 @@ async def test_pause_mode_accepted_on_gated_models(model, arm_fw):
         (Model.HYBRID_GEN3, 315),  # either side of the only firmware with evidence
         (Model.HYBRID_GEN3, 317),
         (Model.HYBRID_GEN3, None),
-        (Model.HYBRID_GEN2, 999),  # no evidence yet
         (Model.HYBRID_HV_GEN3, 999),
         (Model.GATEWAY, 999),
         (Model.HYBRID_3PH, 999),  # three-phase has no pause function
