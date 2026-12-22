@@ -161,9 +161,9 @@ is rejected.
 
 | HR | Field name | Description | Range | Accepted on |
 |---|---|---|---|---|
-| 318 | `battery_pause_mode` | Pause battery | `BatteryPauseMode` enum | All-in-One; AC (ARM fw ≥ 200); Gen 1 hybrid (ARM fw 187–499); Gen 3 hybrid (ARM fw 316) |
-| 319 | `battery_pause_slot_start` | Pause slot start | HHMM | All-in-One; Gen 3 hybrid (ARM fw 316) |
-| 320 | `battery_pause_slot_end` | Pause slot end | HHMM | All-in-One; Gen 3 hybrid (ARM fw 316) |
+| 318 | `battery_pause_mode` | Pause battery | `BatteryPauseMode` enum | All-in-One; AC (ARM fw ≥ 200); Gen 1 hybrid (ARM fw 187–499); Gen 2 hybrid; Gen 3 hybrid (ARM fw 316) |
+| 319 | `battery_pause_slot_start` | Pause slot start | HHMM | All-in-One; Gen 2 hybrid; Gen 3 hybrid (ARM fw 316) |
+| 320 | `battery_pause_slot_end` | Pause slot end | HHMM | All-in-One; Gen 2 hybrid; Gen 3 hybrid (ARM fw 316) |
 
 ### Three-phase
 
@@ -296,7 +296,8 @@ The legacy `_1`/`_2`/`_3` field names remain as deprecation-warning aliases.
 ### Plant and inverter operating config (AC block, HR300–359)
 
 This block is polled on AC-coupled and All-in-One inverters (`has_ac_config_block`), and on
-the Gen 3 hybrid with ARM fw 316 (`polls_hr300_for_pause`), so
+the Gen 2 hybrid with ARM fw 920 and the Gen 3 hybrid with ARM fw 316
+(`polls_hr300_for_pause`), so
 these registers are now **decoded for read-back** — a consumer can read the current value
 before issuing an installer write. The field names below are the getter fields in
 `model/inverter.py`. Scale/semantics are unconfirmed on live hardware (raw `uint16` unless
