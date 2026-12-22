@@ -225,6 +225,15 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
     "is_ems": frozenset({Model.EMS, Model.EMS_COMMERCIAL}),
     # Gateway models.
     "is_gateway": frozenset({Model.GATEWAY}),
+    # Models with per-slot SOC targets for slots 1-2 at HR242/245 (charge) and HR272/275
+    # (discharge), the GE app's "AC Charge n Upper SOC % Limit" / "DC Discharge n Lower SOC
+    # % Limit". All-in-One only: captures at ARM 612/620 show plausible values there, and
+    # the requesting user runs one (hass#319). Gated by model, not firmware, like every
+    # other AIO write; other AIO firmware revisions are an accepted, unevidenced gap. HV Gen3
+    # reads plausibly too (one capture) but its write surface is pinned to the
+    # single-phase set (#412); it, Gen4, Gen3 fw>302 and ALL_IN_ONE_HYBRID
+    # (three-phase-decoded) stay out until a write is confirmed on them.
+    "has_slot_target_soc": frozenset({Model.ALL_IN_ONE}),
 }
 
 
@@ -418,6 +427,18 @@ WRITE_SAFE_EMS: frozenset[int] = frozenset(
     }
 )
 
+# Per-slot SOC targets for slots 1-2 (hass#319), gated on has_slot_target_soc: unioned
+# only for models with capture evidence, never for an undetected client or any other
+# single-phase model, whatever slot map a caller passes to the command.
+WRITE_SAFE_SLOT_TARGET_SOC: frozenset[int] = frozenset(
+    {
+        242,  # CHARGE_SLOT_1_TARGET_SOC
+        245,  # CHARGE_SLOT_2_TARGET_SOC
+        272,  # DISCHARGE_SLOT_1_TARGET_SOC
+        275,  # DISCHARGE_SLOT_2_TARGET_SOC
+    }
+)
+
 # HR(300-359) AC-output config-block writes, gated on has_ac_config_block rather than
 # the model class: only a model that exposes the block (Model.AC / All-in-One) accepts
 # them — never a DC-coupled hybrid, a three-phase unit (it remaps these controls to
@@ -460,4 +481,6 @@ def write_safe_registers(model: Model | None, arm_fw: int | None = None) -> froz
         safe = WRITE_SAFE_SINGLE_PHASE
     if has_capability("has_ac_config_block", model) and not has_capability("is_three_phase", model):
         safe = safe | WRITE_SAFE_AC_CONFIG
+    if has_capability("has_slot_target_soc", model):
+        safe = safe | WRITE_SAFE_SLOT_TARGET_SOC
     return safe

@@ -7,6 +7,7 @@ from givenergy_modbus.model.manifest import (
     WRITE_SAFE_AC_CONFIG,
     WRITE_SAFE_EMS,
     WRITE_SAFE_SINGLE_PHASE,
+    WRITE_SAFE_SLOT_TARGET_SOC,
     WRITE_SAFE_THREE_PHASE,
     battery_energy_source,
     has_capability,
@@ -436,7 +437,27 @@ def test_write_safe_registers_model_matrix():
     assert write_safe_registers(Model.HYBRID_3PH) == WRITE_SAFE_THREE_PHASE
     assert write_safe_registers(Model.HYBRID_GEN1) == WRITE_SAFE_SINGLE_PHASE
     assert write_safe_registers(Model.AC) == WRITE_SAFE_SINGLE_PHASE | WRITE_SAFE_AC_CONFIG
-    assert write_safe_registers(Model.ALL_IN_ONE) == WRITE_SAFE_SINGLE_PHASE | WRITE_SAFE_AC_CONFIG
+    assert write_safe_registers(Model.ALL_IN_ONE) == (
+        WRITE_SAFE_SINGLE_PHASE | WRITE_SAFE_AC_CONFIG | WRITE_SAFE_SLOT_TARGET_SOC
+    )
+
+
+def test_write_safe_slot_target_soc_gated_to_evidence_models():
+    """HR242/245/272/275 (hass#319) reach Gate 1 only on models with capture evidence.
+
+    Not via the universal single-phase set: an undetected client, a two-slot model, an
+    extended-slot model without SOC-target captures, or a three-phase model never gets them,
+    whatever slot map the caller passes to the command.
+    """
+    assert WRITE_SAFE_SLOT_TARGET_SOC == frozenset({242, 245, 272, 275})
+    assert WRITE_SAFE_SLOT_TARGET_SOC.isdisjoint(WRITE_SAFE_SINGLE_PHASE | WRITE_SAFE_THREE_PHASE | WRITE_SAFE_EMS)
+    assert WRITE_SAFE_SLOT_TARGET_SOC <= write_safe_registers(Model.ALL_IN_ONE)
+    excluded = (
+        None, Model.HYBRID_GEN1, Model.HYBRID, Model.HYBRID_GEN2, Model.HYBRID_GEN3, Model.HYBRID_GEN4,
+        Model.HYBRID_HV_GEN3, Model.AC, Model.ALL_IN_ONE_HYBRID, Model.HYBRID_3PH, Model.AC_3PH, Model.EMS,
+    )  # fmt: skip
+    for model in excluded:
+        assert WRITE_SAFE_SLOT_TARGET_SOC.isdisjoint(write_safe_registers(model, 999)), model
 
 
 def test_write_safe_registers_ac_3ph_no_ac_config_union():

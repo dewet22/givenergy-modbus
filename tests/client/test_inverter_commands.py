@@ -12,6 +12,7 @@ still use `commands.*` directly (covered by `test_commands.py`).
 
 from datetime import datetime
 from datetime import time as dt_time
+from pathlib import Path
 
 import pytest
 
@@ -25,11 +26,14 @@ from givenergy_modbus.client.commands import (
 from givenergy_modbus.model import TimeSlot, manifest
 from givenergy_modbus.model.battery import ExportPriority
 from givenergy_modbus.model.ems import Ems
-from givenergy_modbus.model.inverter import SinglePhaseInverter
+from givenergy_modbus.model.inverter import Model, SinglePhaseInverter
 from givenergy_modbus.model.inverter_threephase import ThreePhaseInverter
+from givenergy_modbus.model.manifest import WRITE_SAFE_THREE_PHASE, write_safe_registers
+from givenergy_modbus.model.register import HR
 from givenergy_modbus.model.register_cache import RegisterCache
-from givenergy_modbus.model.slot_map import SINGLE_PHASE_SLOTS, THREE_PHASE_SLOTS
+from givenergy_modbus.model.slot_map import EXTENDED_SLOTS, SINGLE_PHASE_SLOTS, THREE_PHASE_SLOTS
 from givenergy_modbus.pdu import WriteHoldingRegisterRequest
+from givenergy_modbus.testing.mock_plant import plant_from_capture
 
 
 def _single_phase() -> SinglePhaseInverter:
@@ -600,3 +604,104 @@ def test_inverter_slot_wrapper_threads_single_phase_slot_map(method_name, args):
     # Regression guard (per AGENTS.md): slot writes must survive the PDU encode path too.
     for cmd in via_wrapper:
         cmd.encode()
+
+
+# ---------------------------------------------------------------------------
+# Per-slot SOC targets, slots 1-2 (HR 242/245 charge, 272/275 discharge; hass#319)
+# ---------------------------------------------------------------------------
+
+_CAPTURES = Path(__file__).parent.parent / "fixtures" / "captures"
+
+
+def _inverter_from(capture: str) -> SinglePhaseInverter:
+    inverter = plant_from_capture(_CAPTURES / capture).inverter
+    assert isinstance(inverter, SinglePhaseInverter)
+    return inverter
+
+
+@pytest.mark.parametrize(
+    ("method", "idx", "register"),
+    [
+        ("set_charge_slot_target_soc", 1, RegisterMap.CHARGE_SLOT_1_TARGET_SOC),
+        ("set_charge_slot_target_soc", 2, RegisterMap.CHARGE_SLOT_2_TARGET_SOC),
+        ("set_discharge_slot_target_soc", 1, RegisterMap.DISCHARGE_SLOT_1_TARGET_SOC),
+        ("set_discharge_slot_target_soc", 2, RegisterMap.DISCHARGE_SLOT_2_TARGET_SOC),
+    ],
+)
+def test_slot_target_soc_on_extended_slot_aio(method, idx, register):
+    """A real AIO capture resolves EXTENDED_SLOTS; the write targets the app-named register and passes both gates."""
+    inverter = _inverter_from("aio_a/aio_arm612_5min.log")
+    assert inverter.slot_map is EXTENDED_SLOTS
+    requests = getattr(inverter, method)(idx, 80)
+    assert requests == [WriteHoldingRegisterRequest(register, 80)]
+    assert register in write_safe_registers(inverter.model)  # Gate 1
+    requests[0].encode()  # Gate 2
+
+
+def test_slot_target_soc_registers_match_decoded_fields():
+    """The write registers are the ones the read side decodes as charge/discharge_target_soc_1/2."""
+    assert RegisterMap.CHARGE_SLOT_1_TARGET_SOC == 242
+    assert RegisterMap.CHARGE_SLOT_2_TARGET_SOC == 245
+    assert RegisterMap.DISCHARGE_SLOT_1_TARGET_SOC == 272
+    assert RegisterMap.DISCHARGE_SLOT_2_TARGET_SOC == 275
+
+
+@pytest.mark.parametrize("method", ["set_charge_slot_target_soc", "set_discharge_slot_target_soc"])
+def test_slot_target_soc_refused_without_extended_slots(method):
+    """Units on the 2-slot map (here a real Gen2 hybrid) don't expose HR 240-299: refuse before any write."""
+    inverter = _inverter_from("hybrid_gen2_1_bat_a/hybrid_gen2_arm920_60s.log")
+    assert inverter.slot_map is SINGLE_PHASE_SLOTS
+    with pytest.raises(ValueError, match="not supported on"):
+        getattr(inverter, method)(1, 80)
+
+
+@pytest.mark.parametrize(
+    ("dtc", "arm_fw", "model"),
+    [
+        (0x8301, 100, Model.HYBRID_GEN4),
+        (0x8101, 100, Model.HYBRID_HV_GEN3),
+        (0x2003, 303, Model.HYBRID_GEN3),
+    ],
+)
+@pytest.mark.parametrize("method", ["set_charge_slot_target_soc", "set_discharge_slot_target_soc"])
+def test_slot_target_soc_refused_on_extended_model_without_evidence(method, dtc, arm_fw, model):
+    """Extended-slot models without write evidence: the mixin refuses before a PDU exists.
+
+    execute() skips Gate 1 and the PDU allowlist is model-agnostic, so the model check has
+    to live in the command too. Gen4 and HV Gen3 share the All-in-One's coarse HR(0) family,
+    so this also pins that the check resolves the specific model.
+    """
+    inverter = SinglePhaseInverter.from_register_cache(RegisterCache({HR(0): dtc, HR(21): arm_fw}))
+    assert inverter.slot_map is EXTENDED_SLOTS
+    with pytest.raises(ValueError, match=f"not supported on {model.name}"):
+        getattr(inverter, method)(1, 80)
+
+
+def test_slot_target_soc_allowed_on_all_in_one_dtc():
+    inverter = SinglePhaseInverter.from_register_cache(RegisterCache({HR(0): 0x8001, HR(21): 100}))
+    requests = inverter.set_charge_slot_target_soc(1, 80)
+    assert requests == [WriteHoldingRegisterRequest(RegisterMap.CHARGE_SLOT_1_TARGET_SOC, 80)]
+    requests[0].encode()
+
+
+@pytest.mark.parametrize("method", ["set_charge_slot_target_soc", "set_discharge_slot_target_soc"])
+def test_slot_target_soc_refused_on_three_phase(method):
+    """Three-phase equivalents are unverified: refused by the command and absent from the 3ph write gate."""
+    with pytest.raises(ValueError, match="not supported on"):
+        getattr(_three_phase(), method)(1, 80)
+    assert not {242, 245, 272, 275} & WRITE_SAFE_THREE_PHASE
+
+
+@pytest.mark.parametrize("fn", [commands.set_charge_slot_target_soc, commands.set_discharge_slot_target_soc])
+@pytest.mark.parametrize(("idx", "soc"), [(0, 50), (3, 50), (1, 3), (1, 0), (1, 101)])
+def test_slot_target_soc_bounds(fn, idx, soc):
+    with pytest.raises(ValueError):
+        fn(idx, soc, EXTENDED_SLOTS)
+
+
+@pytest.mark.parametrize("fn", [commands.set_charge_slot_target_soc, commands.set_discharge_slot_target_soc])
+@pytest.mark.parametrize("soc", [4, 100])
+def test_slot_target_soc_accepts_range_ends(fn, soc):
+    request = fn(1, soc, EXTENDED_SLOTS)[0]
+    assert request.value == soc
+    request.encode()
