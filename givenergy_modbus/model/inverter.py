@@ -963,7 +963,8 @@ class SinglePhaseInverterRegisterGetter(RegisterGetter):
         # models (sentinel cross-correlation, #174) — but on AC/ALL_IN_ONE they carry
         # the inverter's battery-discharge AC output instead (#293): see
         # _apply_field_identity below, which moves the decoded value across to
-        # e_inverter_out_today/_total on exactly those two models. Renamed from
+        # e_inverter_out_today/_total on exactly those two models. On HYBRID_GEN3 it also
+        # includes battery output (hass#309), but isn't moved. Renamed from
         # "e_inverter_out_day" / "e_inverter_out_total"; "day" is kept as a deprecated
         # @property alias for a release ("total" is now a real field, live on AC/AIO).
         # NB: this rename is single-phase only. ThreePhaseInverter has its OWN native
@@ -1051,7 +1052,8 @@ class SinglePhaseInverter(  # type: ignore[valid-type,misc]
 
     # Accurate per-model identity for IR(44)/IR(45-46) on AC/AIO (#293): the inverter's
     # battery-discharge AC output. Populated ONLY by _apply_field_identity below; on
-    # DC hybrids these stay None and e_pv_generation_* carries the (genuine) PV values.
+    # DC hybrids these stay None and e_pv_generation_* carries the value, though on
+    # HYBRID_GEN3 it includes battery output (manifest.ir44_includes_battery_output).
     e_inverter_out_today: float | None = None
     e_inverter_out_total: float | None = None
 
@@ -1337,10 +1339,11 @@ class SinglePhaseInverter(  # type: ignore[valid-type,misc]
         identity routing already makes e_pv_generation_today None there, so the pv term's
         None-propagation below returns None with no separate AC/AIO guard needed. A
         candidate corrected-AIO formula was evaluated against wire evidence and failed
-        the evidence gate; see manifest.py's module comment. In practice
-        e_battery_charge_today only routes on HYBRID_GEN1 today (see
-        manifest.VALUE_SOURCES / #184), so the field is currently GEN1-effective and
-        returns None on other DC models until that map widens.
+        the evidence gate; see manifest.py's module comment. Among DC models it also needs
+        e_battery_charge_today to route (see manifest.VALUE_SOURCES / #184). HYBRID_GEN3
+        routes it but is excluded: IR44 is total AC output there, so the result would be too
+        high after AC charging and too low after PV charging (see
+        manifest.ir44_includes_battery_output).
 
         Only daily is offered: the lifetime equivalent needs e_ac_charge_total, which
         single-phase firmware does not expose (three-phase only, IR1378/9).
@@ -1348,8 +1351,16 @@ class SinglePhaseInverter(  # type: ignore[valid-type,misc]
         NOT monotonically increasing intraday — a grid-export burst can dip it — so
         consumers using state_class TOTAL_INCREASING MUST apply their own monotonic clamp
         (e.g. HA's monotonic=True path). Returns None if any input is unavailable or the
-        pv term is unavailable for this model (AC/AIO).
+        pv term is unavailable for this model (AC/AIO), and on HYBRID_GEN3.
         """
+        from givenergy_modbus.model.manifest import ir44_includes_battery_output
+
+        dtc = self.device_type_code  # type: ignore[attr-defined]
+        arm_fw = self.arm_firmware_version  # type: ignore[attr-defined]
+        if dtc is None or arm_fw is None:
+            return None
+        if ir44_includes_battery_output(resolve_model(int(dtc, 16), int(arm_fw)), arm_fw=int(arm_fw)):
+            return None
         pv = self.e_pv_generation_today  # type: ignore[attr-defined]
         grid_out = self.e_grid_out_day  # type: ignore[attr-defined]
         battery_charge = self.e_battery_charge_today

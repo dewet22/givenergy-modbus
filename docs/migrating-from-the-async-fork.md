@@ -184,7 +184,8 @@ Same registers, clearer names (register numbers shown as the join key):
 
 [^ir44]: As of 2.10, IR(44)/IR(45,46) carry different quantities depending on
     model (#293): on DC-coupled hybrids they're genuine PV generation and
-    `e_pv_generation_today`/`_total` stay live; on AC-coupled and All-in-One
+    `e_pv_generation_today`/`_total` stay live (except that on the Gen 3 hybrid
+    they include battery output); on AC-coupled and All-in-One
     units the registers actually report inverter AC output, so those fields
     return `None` and the value lives on `e_inverter_out_today`/`_total`
     instead. See the per-model contract in `model/manifest.py`.

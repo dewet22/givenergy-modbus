@@ -22,6 +22,26 @@ from givenergy_modbus.model.register import HR, IR
 from givenergy_modbus.model.register_cache import RegisterCache
 
 
+@pytest.mark.parametrize(
+    ("arm_fw", "charge", "discharge"),
+    [(316, 150, 142), (318, 43, 41)],  # live read; hass#309 capture
+)
+def test_hybrid_gen3_daily_battery_energy_routes_to_alt1(arm_fw, charge, discharge):
+    """HYBRID_GEN3 reports daily battery energy at alt1 (IR36/37), like GEN2 (hass#309).
+
+    IR180-183 read 0 on both units, so routing to alt2, or to alt1 for the total, would
+    show a false 0 instead of None.
+    """
+    regs = {HR(0): 0x2003, HR(21): arm_fw, IR(36): charge, IR(37): discharge}
+    regs |= {IR(r): 0 for r in range(180, 184)}
+    inv = SinglePhaseInverter.from_register_cache(RegisterCache(regs))
+    assert resolve_model(0x2003, arm_fw) is Model.HYBRID_GEN3
+    assert inv.e_battery_charge_today == charge / 10
+    assert inv.e_battery_discharge_today == discharge / 10
+    assert inv.e_battery_charge_total is None
+    assert inv.e_battery_discharge_total is None
+
+
 def test_hybrid_gen2_daily_battery_energy_routes_to_alt1():
     """HYBRID_GEN2 reports daily battery energy at alt1 (IR36/37), like AC/AIO — not GEN1's alt2.
 
@@ -2208,19 +2228,50 @@ def test_e_pv_direct_today_none_on_ineligible_models():
     assert aio.e_pv_direct_today is None  # type: ignore[attr-defined]
 
 
-def test_e_pv_direct_today_none_when_battery_charge_unavailable():
-    """A DC model with no battery-charge routing (e.g. GEN3) → None, not a wrong value.
+def test_e_pv_direct_today_none_on_gen3():
+    """GEN3's IR44 is total AC output, so a PV-direct figure from it would be wrong.
 
-    e_battery_charge_today only routes on HYBRID_GEN1 among DC models, so GEN3 returns
-    None and the field propagates that rather than treating charge as zero.
+    Live read, ARM 316: the PV strings made 7.7 kWh, but the formula would give 17.9.
+    """
+    inv = SinglePhaseInverter.from_register_cache(
+        RegisterCache(
+            {HR(0): 0x2003, HR(21): 316, IR(17): 5, IR(19): 72, IR(44): 187, IR(25): 1, IR(35): 143, IR(36): 150}
+        )
+    )
+    assert inv.e_battery_charge_today == 15.0  # resolves, so it isn't what blocks the field
+    assert inv.e_pv_day() == pytest.approx(7.7)
+    assert inv.e_pv_generation_today == 18.7  # type: ignore[attr-defined]
+    assert inv.e_pv_direct_today is None  # type: ignore[attr-defined]
+
+
+def test_e_pv_direct_today_none_on_gen3_fw318():
+    """The exclusion isn't specific to ARM 316: hass#309 capture values, where the formula gives 2.0."""
+    inv = SinglePhaseInverter.from_register_cache(
+        RegisterCache({HR(0): 0x2003, HR(21): 318, IR(44): 64, IR(25): 1, IR(35): 0, IR(36): 43})
+    )
+    assert inv.e_battery_charge_today == 4.3
+    assert inv.e_pv_direct_today is None  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("known", [{HR(0): 0x2003}, {HR(21): 316}], ids=["no_firmware", "no_device_type"])
+def test_e_pv_direct_today_none_when_model_unresolved(known):
+    """HR0 or HR21 not read yet: the model can't be resolved, and the dump must not raise."""
+    inv = SinglePhaseInverter.from_register_cache(RegisterCache({**known, IR(36): 150}))
+    assert inv.model_dump()["e_pv_direct_today"] is None
+
+
+def test_e_pv_direct_today_none_when_battery_charge_unavailable():
+    """A DC model with no battery-charge routing (e.g. HV GEN3) → None, not a wrong value.
+
+    The field propagates the missing charge rather than treating it as zero.
     """
     from givenergy_modbus.model.register import HR, IR
 
-    gen3 = SinglePhaseInverter.from_register_cache(
-        RegisterCache({HR(0): 0x2003, HR(21): 303, IR(44): 100, IR(25): 10, IR(35): 40})
+    hv_gen3 = SinglePhaseInverter.from_register_cache(
+        RegisterCache({HR(0): 0x8101, HR(21): 316, IR(44): 100, IR(25): 10, IR(35): 40, IR(36): 70})
     )
-    assert gen3.e_battery_charge_today is None
-    assert gen3.e_pv_direct_today is None  # type: ignore[attr-defined]
+    assert hv_gen3.e_battery_charge_today is None
+    assert hv_gen3.e_pv_direct_today is None  # type: ignore[attr-defined]
 
     # Missing ac_charge (IR35) on an otherwise-eligible GEN1 → None (no partial guess).
     no_ac = SinglePhaseInverter.from_register_cache(
@@ -2401,12 +2452,12 @@ def test_battery_energy_facade_routes_by_model():
     assert aio.e_battery_charge_total is None
     assert aio.e_battery_discharge_total is None
 
-    # Undeclared model (HYBRID_GEN3, fw>302) → None for all four despite populated regs.
-    gen3 = SinglePhaseInverter.from_register_cache(
+    # Undeclared model (HYBRID_HV_GEN3) → None for all four despite populated regs.
+    hv_gen3 = SinglePhaseInverter.from_register_cache(
         RegisterCache(
             {
-                HR(0): 0x2003,
-                HR(21): 303,
+                HR(0): 0x8101,
+                HR(21): 316,
                 IR(36): 111,
                 IR(37): 222,
                 IR(180): 333,
@@ -2416,10 +2467,11 @@ def test_battery_energy_facade_routes_by_model():
             }
         )
     )
-    assert gen3.e_battery_charge_today is None
-    assert gen3.e_battery_discharge_today is None
-    assert gen3.e_battery_charge_total is None
-    assert gen3.e_battery_discharge_total is None
+    assert resolve_model(0x8101, 316) is Model.HYBRID_HV_GEN3
+    assert hv_gen3.e_battery_charge_today is None
+    assert hv_gen3.e_battery_discharge_today is None
+    assert hv_gen3.e_battery_charge_total is None
+    assert hv_gen3.e_battery_discharge_total is None
 
     # No model at all (DTC/arm unset) → None: can't resolve a specific model to route by.
     bare = SinglePhaseInverter.from_register_cache(RegisterCache({IR(36): 110, IR(183): 220}))

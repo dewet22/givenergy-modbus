@@ -39,6 +39,13 @@ def test_battery_energy_source_hybrid_gen2_daily_is_alt1():
     assert battery_energy_source(Model.HYBRID_GEN2, "total") is None
 
 
+def test_battery_energy_source_hybrid_gen3_daily_is_alt1():
+    """HYBRID_GEN3 daily energy is at alt1 on every firmware; total stays undeclared (hass#309)."""
+    for arm_fw in (None, 302, 316, 318):
+        assert battery_energy_source(Model.HYBRID_GEN3, "today", arm_fw) == "alt1"
+        assert battery_energy_source(Model.HYBRID_GEN3, "total", arm_fw) is None
+
+
 def test_battery_energy_source_absent_is_none():
     """Absent model or metric routes to None — the honest no-evidence posture."""
     assert battery_energy_source(Model.AC, "total") is None

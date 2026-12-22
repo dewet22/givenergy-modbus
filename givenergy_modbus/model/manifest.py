@@ -35,10 +35,15 @@ from givenergy_modbus.model.inverter import Model
 # capture: alt1 daily 4.7/5.5 kWh, corroborated by e_ac_charge_today ~= 4.8; alt2 daily read 0).
 # GEN2 total is deferred: alt1 total (IR180/181) read an implausible 0 on that capture and the
 # likely register (HR4111/4112) wasn't polled — undeclared → honest None until a fuller capture.
+# GEN3 also populates the alt1 daily registers, on two units (hass#309): ARM 316 live read
+# 15.0/14.2 kWh with e_ac_charge_today = 14.3; ARM 318 capture 4.3/4.1 kWh, where IR37 ticks
+# up while the battery discharges and IR36 holds. IR180-183 read 0 on both, so alt2 daily is
+# dead and the total stays an honest None.
 VALUE_SOURCES: dict[str, dict[Model, str]] = {
     "battery_energy_today": {
         Model.HYBRID_GEN1: "alt2",
         Model.HYBRID_GEN2: "alt1",
+        Model.HYBRID_GEN3: "alt1",
         Model.AC: "alt1",
         Model.ALL_IN_ONE: "alt1",
     },
@@ -87,6 +92,13 @@ def battery_energy_source(model: Model, metric: str, arm_fw: int | None = None) 
 # are ThreePhase-decoded and never reach the SinglePhaseInverter validator.
 FIELD_IDENTITY: dict[str, frozenset[Model]] = {
     "ir44_inverter_out": frozenset({Model.AC, Model.ALL_IN_ONE}),
+    # DC hybrids where IR44 is total inverter AC output: PV plus battery discharge, less
+    # battery charge from PV. A HYBRID_GEN3 (ARM 316) read IR44 = 18.7 kWh against 7.7 kWh
+    # from its PV strings (IR17 + IR19), with 14.2 kWh discharged. Unlike the row above this
+    # doesn't move the value: e_consumption_today needs the AC output figure. It only keeps
+    # e_pv_direct_today off. The committed GEN2 capture shows the same pattern (28.6 against
+    # 24.5 kWh), but GEN1/GEN2 already publish that field, so they are left alone here.
+    "ir44_includes_battery_output": frozenset({Model.HYBRID_GEN3}),
     # Models where PV is metered on the AC side, so IR(1)/IR(2) and IR(8)/IR(9) do not
     # describe a DC string even though the power/energy members of the family do carry
     # real generation figures (hass#281).
@@ -110,6 +122,11 @@ FIELD_IDENTITY: dict[str, frozenset[Model]] = {
     # Extending the routing to three-phase is its own piece of work.
     "pv_string_vi_ac_derived": frozenset({Model.AC, Model.ALL_IN_ONE}),
 }
+
+
+def ir44_includes_battery_output(model: Model, arm_fw: int | None = None) -> bool:
+    """True when IR44 is known not to stand in for PV generation on this DC hybrid (hass#309)."""
+    return model in FIELD_IDENTITY["ir44_includes_battery_output"]
 
 
 def ir44_is_inverter_output(model: Model, arm_fw: int | None = None) -> bool:
