@@ -1827,10 +1827,13 @@ class Plant(GivEnergyBaseModel):
         battery, so a consumer can show "waiting for confirmation" rather than an error.
         Normally clears on the next poll.
 
-        A held frame older than ``STALE_BYPASS_SECONDS`` no longer counts: it can't be
-        confirmed across that gap (the next read starts over), so the battery has simply
-        stopped answering. ``now`` defaults to the current UTC time; a naive value is treated
-        as UTC.
+        It reports only that a recent first bank is being held. It doesn't say another poll is
+        scheduled (if detection gave up on the battery, nothing will confirm the hold, and this
+        stays True until the hold ages out), nor that the battery stopped answering once it
+        turns False. A held frame older than ``STALE_BYPASS_SECONDS`` no longer counts, because
+        it can't be confirmed across that gap; a battery that keeps returning the refused
+        corruption signature keeps its original hold time, so it reads False after that window
+        too. ``now`` defaults to the current UTC time; a naive value is treated as UTC.
         """
         held = self._splice_pending_baseline.get(device_address)
         if held is None:
