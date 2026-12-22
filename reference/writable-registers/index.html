@@ -1662,13 +1662,13 @@ wipe all installer configuration irreversibly.</p>
 <td>242 / 245</td>
 <td><code>charge_target_soc_1</code> / <code>_2</code></td>
 <td>AC charge 1/2 upper SOC % limit</td>
-<td>4–100 %; All-in-One only (hass#319); slot 2's governing time window (HR31/32 vs HR243/244) unverified</td>
+<td>4–100 %; All-in-One only (hass#319)</td>
 </tr>
 <tr>
 <td>272 / 275</td>
 <td><code>discharge_target_soc_1</code> / <code>_2</code></td>
 <td>DC discharge 1/2 lower SOC % limit</td>
-<td>4–100 %; All-in-One only (hass#319); slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified</td>
+<td>4–100 %; All-in-One only (hass#319); slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified (#451)</td>
 </tr>
 </tbody>
 </table>
@@ -1690,7 +1690,12 @@ wipe all installer configuration irreversibly.</p>
 <tr>
 <td>31 / 32</td>
 <td><code>charge_slot_2_start</code> / <code>_end</code></td>
-<td></td>
+<td>2-slot models only</td>
+</tr>
+<tr>
+<td>243 / 244</td>
+<td><code>charge_slot_2_start</code> / <code>_end</code></td>
+<td>10-slot models (<code>has_extended_slots</code>); HR 31/32 is refused there</td>
 </tr>
 <tr>
 <td>246 / 247</td>
@@ -1958,21 +1963,21 @@ is rejected.</p>
 <td><code>battery_pause_mode</code></td>
 <td>Pause battery</td>
 <td><code>BatteryPauseMode</code> enum</td>
-<td>All-in-One; AC (ARM fw ≥ 200); Gen 1 hybrid (ARM fw 187–499); Gen 3 hybrid (ARM fw 316)</td>
+<td>All-in-One; AC (ARM fw ≥ 200); Gen 1 hybrid (ARM fw 187–499); Gen 2 hybrid; Gen 3 hybrid (ARM fw 316)</td>
 </tr>
 <tr>
 <td>319</td>
 <td><code>battery_pause_slot_start</code></td>
 <td>Pause slot start</td>
 <td>HHMM</td>
-<td>All-in-One; Gen 3 hybrid (ARM fw 316)</td>
+<td>All-in-One; Gen 2 hybrid; Gen 3 hybrid (ARM fw 316)</td>
 </tr>
 <tr>
 <td>320</td>
 <td><code>battery_pause_slot_end</code></td>
 <td>Pause slot end</td>
 <td>HHMM</td>
-<td>All-in-One; Gen 3 hybrid (ARM fw 316)</td>
+<td>All-in-One; Gen 2 hybrid; Gen 3 hybrid (ARM fw 316)</td>
 </tr>
 </tbody>
 </table>
@@ -2466,7 +2471,8 @@ until a confirming capture is available.</p>
 </div>
 <h4 id="plant-and-inverter-operating-config-ac-block-hr300359">Plant and inverter operating config (AC block, HR300–359)<a class="headerlink" href="#plant-and-inverter-operating-config-ac-block-hr300359" title="Permanent link">&para;</a></h4>
 <p>This block is polled on AC-coupled and All-in-One inverters (<code>has_ac_config_block</code>), and on
-the Gen 3 hybrid with ARM fw 316 (<code>polls_hr300_for_pause</code>), so
+the Gen 2 hybrid with ARM fw 920 and the Gen 3 hybrid with ARM fw 316
+(<code>polls_hr300_for_pause</code>), so
 these registers are now <strong>decoded for read-back</strong> — a consumer can read the current value
 before issuing an installer write. The field names below are the getter fields in
 <code>model/inverter.py</code>. Scale/semantics are unconfirmed on live hardware (raw <code>uint16</code> unless

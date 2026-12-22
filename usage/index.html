@@ -1591,7 +1591,7 @@ interactive command, pass <code>retry_delay=0</code>.</p>
     <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">one_shot_command</span><span class="p">(</span><span class="n">inverter</span><span class="o">.</span><span class="n">set_force_charge</span><span class="p">(</span><span class="kc">True</span><span class="p">))</span>
 </code></pre></div>
 <p>AC-limit commands (<code>set_battery_*_limit_ac</code>) and pause-mode commands (<code>set_battery_pause_mode</code>, <code>set_pause_slot_*</code>) remain on <code>commands.*</code> only rather than mixin methods, because which models accept them depends on model and firmware rather than inverter class (see <a href="https://github.com/dewet22/givenergy-modbus/issues/75">#75</a>).</p>
-<p><code>one_shot_command()</code> gates the pause registers by model <strong>and ARM firmware</strong> — the first firmware-gated write. Pause mode (HR 318) is accepted on the All-in-One, on AC from ARM firmware 200, on the Gen 1 hybrid on ARM firmware 187–499, and on the Gen 3 hybrid on ARM firmware 316; the pause slot (HR 319/320) only on the All-in-One and the Gen 3 hybrid (same firmware). A gated model whose firmware is unknown (<code>PlantCapabilities.arm_firmware_version</code> is <code>None</code>, e.g. capabilities restored from an older persisted payload) is rejected — re-run <code>detect()</code> to populate it. Other models reject these writes until there is evidence they accept them.</p>
+<p><code>one_shot_command()</code> gates the pause registers by model <strong>and ARM firmware</strong> — the first firmware-gated write. Pause mode (HR 318) is accepted on the All-in-One, on AC from ARM firmware 200, on the Gen 1 hybrid on ARM firmware 187–499, on the Gen 2 hybrid, and on the Gen 3 hybrid on ARM firmware 316; the pause slot (HR 319/320) only on the All-in-One, the Gen 2 hybrid and the Gen 3 hybrid (same firmware). A gated model whose firmware is unknown (<code>PlantCapabilities.arm_firmware_version</code> is <code>None</code>, e.g. capabilities restored from an older persisted payload) is rejected — re-run <code>detect()</code> to populate it. Other models reject these writes until there is evidence they accept them.</p>
 <h3 id="ems-command-api">EMS command API<a class="headerlink" href="#ems-command-api" title="Permanent link">&para;</a></h3>
 <p>EMS commands target the EMS plant controller — a peer device of the inverter, not the inverter itself — so they live on the <code>Ems</code> instance returned by <code>plant.ems</code> rather than on <code>plant.inverter</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="n">ems</span> <span class="o">=</span> <span class="n">plant</span><span class="o">.</span><span class="n">ems</span>
@@ -1784,12 +1784,12 @@ case-by-case.</p>
 </tr>
 <tr>
 <td><code>set_charge_slot_target_soc(idx, soc, slot_map)</code></td>
-<td>SOC (4–100%) at which charge slot <code>idx</code> (1–2) stops; All-in-One only (HR 242/245); slot 2's governing time window unverified</td>
+<td>SOC (4–100%) at which charge slot <code>idx</code> (1–2) stops; All-in-One only (HR 242/245)</td>
 <td></td>
 </tr>
 <tr>
 <td><code>set_discharge_slot_target_soc(idx, soc, slot_map)</code></td>
-<td>SOC (4–100%) at which discharge slot <code>idx</code> (1–2) stops; All-in-One only (HR 272/275); slot 2's governing time window unverified</td>
+<td>SOC (4–100%) at which discharge slot <code>idx</code> (1–2) stops; All-in-One only (HR 272/275); slot 2's governing time window unverified (#451)</td>
 <td></td>
 </tr>
 <tr>
@@ -1819,22 +1819,22 @@ case-by-case.</p>
 </tr>
 <tr>
 <td><code>set_battery_pause_mode(val)</code></td>
-<td>Set pause mode (<code>BatteryPauseMode</code>: DISABLED, PAUSE_CHARGE, PAUSE_DISCHARGE, PAUSE_BOTH) — All-in-One; AC from ARM fw 200; Gen 1 hybrid on ARM fw 187–499; Gen 3 hybrid on ARM fw 316</td>
+<td>Set pause mode (<code>BatteryPauseMode</code>: DISABLED, PAUSE_CHARGE, PAUSE_DISCHARGE, PAUSE_BOTH) — All-in-One; AC from ARM fw 200; Gen 1 hybrid on ARM fw 187–499; Gen 2 hybrid; Gen 3 hybrid on ARM fw 316</td>
 <td>⛔ commands-only</td>
 </tr>
 <tr>
 <td><code>set_pause_slot(slot)</code></td>
-<td>Set battery pause time slot (or <code>None</code> to clear) — All-in-One; Gen 3 hybrid on ARM fw 316</td>
+<td>Set battery pause time slot (or <code>None</code> to clear) — All-in-One; Gen 2 hybrid; Gen 3 hybrid on ARM fw 316</td>
 <td>⛔ commands-only</td>
 </tr>
 <tr>
 <td><code>set_pause_slot_start(t)</code></td>
-<td>Set just the start of the battery pause slot — All-in-One; Gen 3 hybrid on ARM fw 316</td>
+<td>Set just the start of the battery pause slot — All-in-One; Gen 2 hybrid; Gen 3 hybrid on ARM fw 316</td>
 <td>⛔ commands-only</td>
 </tr>
 <tr>
 <td><code>set_pause_slot_end(t)</code></td>
-<td>Set just the end of the battery pause slot — All-in-One; Gen 3 hybrid on ARM fw 316</td>
+<td>Set just the end of the battery pause slot — All-in-One; Gen 2 hybrid; Gen 3 hybrid on ARM fw 316</td>
 <td>⛔ commands-only</td>
 </tr>
 <tr>

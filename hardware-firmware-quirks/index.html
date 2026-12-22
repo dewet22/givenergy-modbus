@@ -623,6 +623,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#charge-slot-2-moves-on-10-slot-firmware-hr3132-hr243244" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Charge slot 2 moves on 10-slot firmware (HR31/32 → HR243/244)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#firmware-gated-registers-specified-but-absent-on-old-builds-ir194-199-hr84-89" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -906,6 +917,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#charge-slot-2-moves-on-10-slot-firmware-hr3132-hr243244" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Charge slot 2 moves on 10-slot firmware (HR31/32 → HR243/244)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#firmware-gated-registers-specified-but-absent-on-old-builds-ir194-199-hr84-89" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1044,6 +1066,22 @@ a bogus "~175 kWh" total. Battery-energy routing must stay keyed to the resolved
 never inferred from live values, and should migrate to the dedicated registers below
 when a unit supports them.</p>
 <p><strong>References.</strong> v4.1.6 §4.1.2; <code>model/manifest.py</code> <code>VALUE_SOURCES</code>.</p>
+<h3 id="charge-slot-2-moves-on-10-slot-firmware-hr3132-hr243244">Charge slot 2 moves on 10-slot firmware (HR31/32 → HR243/244)<a class="headerlink" href="#charge-slot-2-moves-on-10-slot-firmware-hr3132-hr243244" title="Permanent link">&para;</a></h3>
+<p><strong>Symptom.</strong> On 10-slot models, writing charge slot 2 to the legacy HR31/32 pair fails,
+and reading it back shows a value that isn't a time slot.</p>
+<p><strong>Evidence.</strong> A HYBRID_GEN3 on 10-slot firmware answers a write to HR31/32 with an error
+response (britkat1980/giv_tcp#619). On both All-in-One captures (ARM 612 and 620), HR31/32
+read <code>1</code> / <code>0</code>, which isn't a slot. HR243/244 held a real window on ARM 612 (<code>0</code> / <code>2240</code>,
+00:00–22:40) and read <code>0</code> / <code>0</code> on ARM 620, so only the 612 capture tells the pairs apart. The
+async fork wrote charge slot 2 at HR243/244, next to its target SOC at HR245, and HR243/244
+is writable in the GivEnergy app's register surface. Discharge slot 2 has no equivalent
+evidence: the fork kept writing HR44/45 and nothing contradicts it.</p>
+<p><strong>Implication.</strong> <code>EXTENDED_SLOTS</code> addresses charge slot 2 at HR243/244; on single-phase
+<code>has_extended_slots</code> models the write gate admits 243/244 and refuses 31/32, and
+<code>charge_slot_2</code> decodes HR243/244. Two-slot models and three-phase (HR1115/1116) are
+unchanged.</p>
+<p><strong>References.</strong> <code>model/slot_map.py</code> <code>EXTENDED_SLOTS</code>; <code>model/manifest.py</code>
+<code>write_safe_registers</code>.</p>
 <h3 id="firmware-gated-registers-specified-but-absent-on-old-builds-ir194-199-hr84-89">Firmware-gated registers — specified but absent on old builds (IR194-199, HR84-89)<a class="headerlink" href="#firmware-gated-registers-specified-but-absent-on-old-builds-ir194-199-hr84-89" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom.</strong> Registers present in the protocol doc read a hard zero (or are absent) on
 older firmware.</p>
