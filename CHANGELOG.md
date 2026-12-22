@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.16.1] - 2026-12-22
+
+### 🐛 Fixed
+
+- route HYBRID_GEN3 daily battery energy to alt1 (hass#309) ([155d74d](https://github.com/dewet22/givenergy-modbus/commit/155d74d8c0c1237804bf55456f11eb4da53e1c8b))
+
 ## [2.16.0] - 2026-12-22
 
 ### ✨ Added
