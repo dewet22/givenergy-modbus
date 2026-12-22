@@ -47,7 +47,7 @@ from givenergy_modbus.pdu import (
     TransparentResponse,
     WriteHoldingRegisterResponse,
 )
-from givenergy_modbus.pdu.write_registers import INSTALLER_WRITE_REGISTERS, WriteHoldingRegisterRequest
+from givenergy_modbus.pdu.write_registers import WriteHoldingRegisterRequest
 
 _logger = logging.getLogger(__name__)
 
@@ -1488,7 +1488,8 @@ class Client:
     ) -> None:
         """Execute installer-tier write requests.
 
-        Like one_shot_command() but admits registers from INSTALLER_WRITE_REGISTERS.
+        Like one_shot_command() but admits registers from INSTALLER_WRITE_REGISTERS, less any
+        the detected model is excluded from (manifest.installer_write_registers).
         Requests must be constructed with installer=True via the dedicated helpers in
         client.commands (e.g. set_battery_nominal_power, restore_factory_defaults).
 
@@ -1499,13 +1500,20 @@ class Client:
         """
         caps = self.plant.capabilities
         model_safe = self._resolve_write_safe()
-        installer_safe = model_safe | INSTALLER_WRITE_REGISTERS
+        installer_safe = model_safe | manifest.installer_write_registers(caps.device_type if caps is not None else None)
         model_label = caps.device_type.name if caps is not None else "undetected"
         for req in requests:
             if isinstance(req, WriteHoldingRegisterRequest):
                 effective_safe = installer_safe if req.installer else model_safe
                 if req.register not in effective_safe:
                     raise InvalidPduState(f"HR({req.register}) is not permitted for {model_label} inverter", req)
+                if not manifest.model_gated_write_permitted(
+                    req.register, caps.device_type if caps is not None else None, req.device_address
+                ):
+                    raise InvalidPduState(
+                        f"HR({req.register}) is not permitted for {model_label} inverter at 0x{req.device_address:02x}",
+                        req,
+                    )
             req.ensure_valid_state()
         if not dry_run:
             await self.execute(requests, timeout=timeout, retries=retries, retry_delay=retry_delay)
@@ -1767,6 +1775,16 @@ class Client:
         original "retry immediately" behaviour (e.g. fast probes, latency-
         sensitive interactive commands) should pass ``retry_delay=0``.
         """
+        if isinstance(request, WriteHoldingRegisterRequest):
+            caps = self.plant.capabilities
+            model = caps.device_type if caps is not None else None
+            if not manifest.model_gated_write_permitted(request.register, model, request.device_address):
+                label = model.name if model is not None else "undetected"
+                raise InvalidPduState(
+                    f"HR({request.register}) is not permitted for {label} inverter at 0x{request.device_address:02x}",
+                    request,
+                )
+
         if self._connection_lost:
             raise ConnectionLost("connection lost — reconnect before sending")
 

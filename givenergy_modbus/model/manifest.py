@@ -18,6 +18,7 @@ arm_fw > 302`` extended-slot wrinkle, the Gateway V1/V2 layout variant — Slice
 from dataclasses import dataclass
 
 from givenergy_modbus.model.inverter import Model
+from givenergy_modbus.pdu.write_registers import INSTALLER_WRITE_REGISTERS
 
 # Per-(specific-model, metric) authoritative battery-energy source (#184; relocated
 # verbatim from inverter._BATTERY_ENERGY_SOURCE in Slice A). Declared only where a
@@ -601,8 +602,8 @@ def write_safe_registers(model: Model | None, arm_fw: int | None = None) -> froz
     remaps those controls — #295/#296/#297), plus the model=None → single-phase
     conservative fallback (has_capability returns False for None, so an undetected
     client falls through every branch — no special case needed). Does NOT include
-    INSTALLER_WRITE_REGISTERS: the installer tier is a universal danger classification,
-    unioned at the client boundary, not a per-model capability. ``arm_fw`` gates the
+    INSTALLER_WRITE_REGISTERS: the installer tier is a danger classification unioned at the
+    client boundary (see :func:`installer_write_registers` for its few model-gated registers). ``arm_fw`` gates the
     battery pause registers (see :func:`battery_pause_write_registers`), and matters
     through has_extended_slots (HYBRID_GEN3 above fw 302), which moves charge slot 2 from
     HR(31/32) to HR(243/244) on single-phase 10-slot models.
@@ -626,3 +627,42 @@ def write_safe_registers(model: Model | None, arm_fw: int | None = None) -> froz
     if has_capability("has_slot_target_soc", model, arm_fw):
         safe = safe | WRITE_SAFE_SLOT_TARGETS
     return safe | battery_pause_write_registers(model, arm_fw)
+
+
+# Installer-tier registers confined to specific models. The rest of the installer tier is a
+# universal danger classification; a register listed here has no write evidence on any
+# model, so it is admitted only on the model its evidence-gathering test targets.
+#   HR26 grid_port_max_power_output: single-phase Gen 3 only (#423, hass#307). Present
+#   and readable; whether a write is accepted, whether it governs export, and whether it
+#   survives a reboot are all unvalidated. Widen only on write evidence from another model.
+_INSTALLER_MODEL_GATES: dict[int, frozenset[Model]] = {
+    26: frozenset({Model.HYBRID_GEN3}),
+}
+
+
+# A model-gated register is admitted only when addressed to the inverter itself. Battery
+# packs sit at 0x32-0x37 (the legacy inverter address), so an explicit 0x32 could land on a
+# pack instead.
+_INVERTER_DEVICE_ADDRESS = 0x11
+
+
+def model_gated_write_permitted(register: int, model: Model | None, device_address: int = 0x11) -> bool:
+    """Whether a write to ``register`` may go to ``model`` at ``device_address``.
+
+    False only for a register in ``_INSTALLER_MODEL_GATES`` whose model set excludes
+    ``model``, or that is addressed anywhere other than the inverter (0x11). Checked at the
+    client's send boundary, so a raw ``Client.execute()`` can't write a
+    model-gated register to the wrong model or device.
+    """
+    gate = _INSTALLER_MODEL_GATES.get(register)
+    return gate is None or (model in gate and device_address == _INVERTER_DEVICE_ADDRESS)
+
+
+def installer_write_registers(model: Model | None) -> frozenset[int]:
+    """Installer-tier registers this model may write, on top of :func:`write_safe_registers`.
+
+    Every register in ``INSTALLER_WRITE_REGISTERS`` except those in
+    ``_INSTALLER_MODEL_GATES`` whose model set excludes ``model``. Fails closed: an
+    undetected client (``None``) gets none of the gated registers.
+    """
+    return frozenset(r for r in INSTALLER_WRITE_REGISTERS if model_gated_write_permitted(r, model))

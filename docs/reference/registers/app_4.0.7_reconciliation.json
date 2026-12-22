@@ -649,6 +649,7 @@
   },
   "installer_write_coverage": {
     "app_writable_in_installer_write": [
+      26,
       63,
       64,
       65,

@@ -158,6 +158,7 @@ class RegisterMap:
     GENERAL_LOAD_CONTROL_SOC = 543
     GENERATOR_CONTROL_SOC = 544
     EXPORT_POWER_RATE = 1063
+    GRID_PORT_MAX_POWER_OUTPUT = 26
     ENABLE_EXPORT_LIMIT_3PH = 1103
     ENABLE_IMPORT_LIMIT_3PH = 1131
     PEAK_SHAVING_EXPORT_LIMIT_ENABLED = 20000
@@ -1085,6 +1086,31 @@ def set_export_power_rate(rate: float) -> list[WriteHoldingRegisterRequest]:
     if not 0 <= rate <= 100:
         raise ValueError(f"Export power rate ({rate}) must be in [0-100]%")
     return [WriteHoldingRegisterRequest(RegisterMap.EXPORT_POWER_RATE, round(rate * 10), installer=True)]
+
+
+def set_grid_port_max_power_output(watts: int, rated_power: int) -> list[WriteHoldingRegisterRequest]:
+    """Set the single-phase grid port max power output (HR26) in watts. Installer-tier.
+
+    ``rated_power`` is the inverter's rated power in watts (``Inverter.inverter_max_power``),
+    and ``watts`` must be in [0, rated_power]. The client admits HR26 only on HYBRID_GEN3.
+
+    The GivEnergy app (4.0.7) exposes HR26 as a writable "Grid Export Limit", and the installer
+    app names it GRID_PORT_MAX_POWER_OUTPUT.
+
+    UNVALIDATED (#423): HR26 reads plausibly on real hardware, but no one has yet shown that
+    a write is accepted, that HR26 is the register that governs export (rather than a mirror
+    of a limit set elsewhere), or that it survives a reboot. To confirm the write, re-read the
+    holding registers (``load_config()``) before checking ``grid_port_max_power_output``: the
+    write response's echo also lands in the cache, so the cached value alone proves nothing.
+    Staying within the site's grid-connection approval is the caller's responsibility.
+    """
+    val = _as_int(watts, "watts")
+    rated = _as_int(rated_power, "rated_power")
+    if rated <= 0:
+        raise ValueError(f"Rated power must be positive, got {rated}")
+    if not 0 <= val <= rated:
+        raise ValueError(f"Grid port max power output must be 0–{rated} W, got {val}")
+    return [WriteHoldingRegisterRequest(RegisterMap.GRID_PORT_MAX_POWER_OUTPUT, val, installer=True)]
 
 
 def set_enable_export_limit_3ph(enabled: bool) -> list[WriteHoldingRegisterRequest]:
