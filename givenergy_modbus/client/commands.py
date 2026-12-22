@@ -9,7 +9,7 @@ from typing_extensions import deprecated
 from givenergy_modbus.exceptions import PlantNotDetected
 from givenergy_modbus.model import TimeSlot
 from givenergy_modbus.model.battery import BatteryPauseMode, ExportPriority
-from givenergy_modbus.model.slot_map import EMS_SLOTS, SINGLE_PHASE_SLOTS, SlotMap
+from givenergy_modbus.model.slot_map import EMS_SLOTS, EXTENDED_SLOTS, SINGLE_PHASE_SLOTS, SlotMap
 from givenergy_modbus.pdu import (
     TransparentRequest,
     WriteHoldingRegisterRequest,
@@ -46,6 +46,8 @@ class RegisterMap:
     CHARGE_TARGET_SOC = 116
     REBOOT = 163
     ENABLE_RTC = 166
+    CHARGE_SLOT_1_TARGET_SOC = 242  # extended-slot models only (app: "AC Charge 1 Upper SOC % Limit")
+    CHARGE_SLOT_2_TARGET_SOC = 245  # extended-slot models only (app: "AC Charge 2 Upper SOC % Limit")
     CHARGE_SLOT_3_START = 246
     CHARGE_SLOT_3_END = 247
     CHARGE_SLOT_4_START = 249
@@ -62,6 +64,8 @@ class RegisterMap:
     CHARGE_SLOT_9_END = 265
     CHARGE_SLOT_10_START = 267
     CHARGE_SLOT_10_END = 268
+    DISCHARGE_SLOT_1_TARGET_SOC = 272  # extended-slot models only (app: "DC Discharge 1 Lower SOC % Limit")
+    DISCHARGE_SLOT_2_TARGET_SOC = 275  # extended-slot models only (app: "DC Discharge 2 Lower SOC % Limit")
     DISCHARGE_SLOT_3_START = 276
     DISCHARGE_SLOT_3_END = 277
     DISCHARGE_SLOT_4_START = 279
@@ -791,6 +795,55 @@ def set_discharge_slot(idx: int, timeslot: TimeSlot, slot_map: SlotMap) -> list[
 def reset_discharge_slot(idx: int, slot_map: SlotMap) -> list[TransparentRequest]:
     """Reset discharge slot to zero/disabled by index (1-based)."""
     return set_discharge_slot_start(idx, None, slot_map) + set_discharge_slot_end(idx, None, slot_map)
+
+
+_SLOT_TARGET_SOC_REGISTERS: dict[bool, tuple[int, ...]] = {
+    False: (RegisterMap.CHARGE_SLOT_1_TARGET_SOC, RegisterMap.CHARGE_SLOT_2_TARGET_SOC),
+    True: (RegisterMap.DISCHARGE_SLOT_1_TARGET_SOC, RegisterMap.DISCHARGE_SLOT_2_TARGET_SOC),
+}
+
+
+def _slot_target_soc(discharge: bool, idx: int, target_soc: int, slot_map: SlotMap) -> list[TransparentRequest]:
+    """Write the per-slot SOC target (HR 242/245 charge, 272/275 discharge; slots 1-2 only).
+
+    Only the extended 10-slot single-phase layout carries these registers; a unit on
+    SINGLE_PHASE_SLOTS doesn't poll or expose the HR(240-299) block, and the
+    three-phase equivalents are unverified, so any other slot map is refused. The
+    client's write gate further limits them to models with capture evidence
+    (manifest ``has_slot_target_soc``: All-in-One only).
+
+    Slot 2 caveat: it is unverified which time window HR245/HR275 governs. The app
+    labels both HR31/32 and HR243/244 "AC Charge 2 Start/End Time", the two pairs hold
+    different values on a captured AIO, and set_charge_slot(2, ...) writes HR31/32. The
+    discharge side writes HR44/45 ("DC Discharge 2"); HR273/274 are undecoded.
+    """
+    label = "Discharge" if discharge else "Charge"
+    if slot_map is not EXTENDED_SLOTS:
+        raise ValueError(f"{label} slot SOC targets need the extended 10-slot map (HR 240-299)")
+    idx = _as_int(idx, "idx")
+    registers = _SLOT_TARGET_SOC_REGISTERS[discharge]
+    if not 1 <= idx <= len(registers):
+        raise ValueError(f"{label} slot SOC target index ({idx}) must be in [1-{len(registers)}]")
+    target_soc = _as_int(target_soc, "target_soc")
+    if not 4 <= target_soc <= 100:
+        raise ValueError(f"{label} slot {idx} target SOC ({target_soc}) must be in [4-100]%")
+    return [WriteHoldingRegisterRequest(registers[idx - 1], target_soc)]
+
+
+def set_charge_slot_target_soc(idx: int, target_soc: int, slot_map: SlotMap) -> list[TransparentRequest]:
+    """Set the SOC (4-100%) at which charge slot idx (1-2) stops charging. All-in-One only.
+
+    Which time window slot 2's target governs is unverified; see _slot_target_soc.
+    """
+    return _slot_target_soc(False, idx, target_soc, slot_map)
+
+
+def set_discharge_slot_target_soc(idx: int, target_soc: int, slot_map: SlotMap) -> list[TransparentRequest]:
+    """Set the SOC (4-100%) at which discharge slot idx (1-2) stops discharging. All-in-One only.
+
+    Which time window slot 2's target governs is unverified; see _slot_target_soc.
+    """
+    return _slot_target_soc(True, idx, target_soc, slot_map)
 
 
 @deprecated("use set_charge_slot(1, timeslot, slot_map) instead")
@@ -1539,6 +1592,34 @@ class _InverterCommands:
     def reset_discharge_slot(self, idx: int) -> list[TransparentRequest]:
         """Reset discharge slot to zero/disabled by index (1-based)."""
         return reset_discharge_slot(idx, self.slot_map)
+
+    def _require_slot_target_soc(self) -> None:
+        """Refuse slot SOC targets on models without capture evidence, before a PDU exists.
+
+        Gate 1 refuses them in one_shot_command(), but execute() skips Gate 1 and the PDU
+        allowlist is model-agnostic, so the model check also has to happen here.
+        """
+        from givenergy_modbus.model.inverter import resolve_model
+        from givenergy_modbus.model.manifest import has_capability
+
+        # Resolve the specific model as slot_map does: self.model decodes HR(0) alone and
+        # only yields the coarse family, which lumps Gen4 / HV Gen3 in with the All-in-One.
+        dtc = getattr(self, "device_type_code", None)
+        arm_fw = getattr(self, "arm_firmware_version", None)
+        model = resolve_model(int(dtc, 16), int(arm_fw)) if dtc is not None and arm_fw is not None else None
+        if not has_capability("has_slot_target_soc", model):
+            label = model.name if model is not None else "undetected"
+            raise ValueError(f"Slot SOC targets are not supported on {label} inverters")
+
+    def set_charge_slot_target_soc(self, idx: int, target_soc: int) -> list[TransparentRequest]:
+        """Set the SOC (4-100%) at which charge slot idx (1-2) stops. All-in-One only."""
+        self._require_slot_target_soc()
+        return set_charge_slot_target_soc(idx, target_soc, self.slot_map)
+
+    def set_discharge_slot_target_soc(self, idx: int, target_soc: int) -> list[TransparentRequest]:
+        """Set the SOC (4-100%) at which discharge slot idx (1-2) stops. All-in-One only."""
+        self._require_slot_target_soc()
+        return set_discharge_slot_target_soc(idx, target_soc, self.slot_map)
 
     # --- preset modes --------------------------------------------------------
 
