@@ -368,9 +368,19 @@ async def test_gateway_accepts_rate_pair_via_inverter_commands():
     from givenergy_modbus.client.commands import set_battery_charge_limit_ac, set_battery_discharge_limit_ac
 
     reqs = set_battery_charge_limit_ac(60) + set_battery_discharge_limit_ac(80)
-    await _client(_caps(Model.GATEWAY)).one_shot_command(reqs, dry_run=True)  # must not raise
+    gaaa0014 = PlantCapabilities(device_type=Model.GATEWAY, arm_firmware_version=14)
+    await _client(gaaa0014).one_shot_command(reqs, dry_run=True)  # must not raise
     for req in reqs:
         req.encode()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm_fw", [13, None])
+async def test_gateway_refuses_rate_pair_without_firmware_evidence(arm_fw):
+    """Only GAAA0014 is evidenced; GAAA0013 (deployed, giv_tcp#723) or unknown firmware is refused."""
+    caps = PlantCapabilities(device_type=Model.GATEWAY, arm_firmware_version=arm_fw)
+    with pytest.raises(InvalidPduState, match=r"HR\(313\)"):
+        await _client(caps).one_shot_command([WriteHoldingRegisterRequest(313, 60)], dry_run=True)
 
 
 @pytest.mark.asyncio

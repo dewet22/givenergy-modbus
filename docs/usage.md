@@ -298,11 +298,13 @@ await client.one_shot_command(plant.inverter.set_enable_discharge(True))
 await client.one_shot_command(commands.set_battery_charge_limit_ac(60))  # HR 313: the Gateway's charge rate
 ```
 
-`one_shot_command` admits the single-phase controls on a Gateway (as it always has) plus
-its charge/discharge rate, HR 313/314 (`plant.inverter.battery_charge_limit_ac` /
-`battery_discharge_limit_ac`, read by `load_config()`). HR 111/112 read 0 on a Gateway, so
-use the HR 313/314 pair for its rate. The other HR(300-359) controls (export priority,
-EPS) are refused: there's no Gateway evidence for them yet.
+`one_shot_command` admits the single-phase controls on a Gateway (as it always has) plus,
+on firmware GAAA0014, its charge/discharge rate, HR 313/314 (`plant.inverter.battery_charge_limit_ac` /
+`battery_discharge_limit_ac`, read by `load_config()`; `PlantCapabilities.has_gateway_rate_registers`).
+That's the only firmware confirmed so far; on others the pair is neither read nor
+writable until an owner confirms it. HR 111/112 read 0 on a Gateway, so use the HR 313/314
+pair for its rate. The other HR(300-359) controls (export priority, EPS) are refused:
+there's no Gateway evidence for them yet.
 
 ## Available commands
 

@@ -65,12 +65,16 @@ async def test_load_config_ac_polls_hr300():
     ]
 
 
-async def test_load_config_gateway_polls_hr300():
-    """Gateway reads HR(300-359) for its charge/discharge rate HR313/314 (#373/#427)."""
-    client = _client_with_caps(Model.GATEWAY)
+@pytest.mark.parametrize(("arm_fw", "polls"), [(14, True), (13, False), (None, False)])
+async def test_load_config_gateway_polls_hr300_on_gaaa0014(arm_fw, polls):
+    """Gateway reads HR(300-359) for its rate HR313/314 (#373/#427) only on GAAA0014.
+
+    That's the only firmware confirmed to answer the bank.
+    """
+    client = _client_with_caps(Model.GATEWAY, arm_firmware_version=arm_fw)
     with patch.object(client, "_execute_reads", new_callable=AsyncMock) as mock_exec:
         await client.load_config()
-    assert _hr(300, 60) in _reqs(mock_exec)
+    assert (_hr(300, 60) in _reqs(mock_exec)) is polls
 
 
 async def test_load_config_hybrid_gen1_at_0x11_no_hr300():
