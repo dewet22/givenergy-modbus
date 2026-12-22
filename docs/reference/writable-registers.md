@@ -23,7 +23,8 @@ The library enforces two independent gates around every write.
 
 **Gate 1 (client):** `Client.one_shot_command()` validates that each request is in the
 per-model safe set before dispatching.  `Client.installer_command()` extends that set
-to include `INSTALLER_WRITE_REGISTERS`, but is never used by `one_shot_command()`.
+to include `INSTALLER_WRITE_REGISTERS` (less any register confined to other models, such as
+HR26 — see `manifest.installer_write_registers()`), but is never used by `one_shot_command()`.
 
 **Gate 2 (PDU):** `WriteHoldingRegisterRequest.ensure_valid_state()` — called
 automatically during encode — checks the register against the appropriate allow-list.
@@ -269,6 +270,24 @@ The legacy `_1`/`_2`/`_3` field names remain as deprecation-warning aliases.
 | 81 | `f_ac_low_limit_grid` | AC underfrequency grid-band threshold | Hz × 0.01; 40–70 | `set_f_ac_low_limit_grid` |
 | 82 | `f_ac_high_limit_grid` | AC overfrequency grid-band threshold | Hz × 0.01; 40–70 | `set_f_ac_high_limit_grid` |
 | 83 | `v_ac_10min_protect` | AC voltage 10-minute average protection | V × 0.1; 0–500 | `set_v_ac_10min_protect` |
+
+### Grid export limit (single-phase Gen 3, unvalidated)
+
+| HR | Field name | Description | Unit / range | Setter |
+|---|---|---|---|---|
+| 26 | `grid_port_max_power_output` | Grid port max power output | W; 0 to the model's rated power | `set_grid_port_max_power_output(watts, rated_power)` |
+
+`installer_command()` admits HR26 on `HYBRID_GEN3` only; every other model, and an
+undetected client, is refused. The GivEnergy app (4.0.7) exposes HR26 as a writable "Grid
+Export Limit", but through this library the write is **unvalidated** (#423): HR26 reads plausibly on
+real hardware, but nobody has yet shown that a write is accepted, that HR26 is the register
+that governs export, or that it survives a reboot. Confirm a write with a fresh
+holding-register read (`load_config()`): the write response's echo also updates the cached
+value, and a read that returns a rejected (e.g. all-zero) bank leaves the echo in place, so
+check that `plant.block_age(0x11, "HR", 0, 60)` dropped after the read. The model gate is also
+enforced at the send boundary, and HR26 must be addressed to the inverter (0x11), so a raw
+`execute()` can't bypass it. Staying
+within the site's grid-connection approval is the caller's responsibility.
 
 ### Grid import / anti-islanding
 

@@ -1034,3 +1034,114 @@ def test_slot_target_soc_bounds(idx, soc):
     for fn in (set_charge_slot_target_soc, set_discharge_slot_target_soc):
         with pytest.raises(ValueError):
             fn(idx, soc, EXTENDED_SLOTS)
+
+
+# --- HR26 grid port max power output: installer tier, HYBRID_GEN3 only (#423) ---
+
+
+def test_hr26_is_installer_tier_only():
+    assert 26 in PDU_INSTALLER_WRITE_REGISTERS
+    assert 26 not in PDU_WRITE_SAFE_REGISTERS
+
+
+@pytest.mark.parametrize("model", [m for m in Model if m is not Model.HYBRID_GEN3] + [None])
+def test_hr26_excluded_from_installer_set_outside_gen3(model):
+    assert 26 not in manifest.installer_write_registers(model)
+
+
+def test_hr26_gate_leaves_other_installer_registers_universal():
+    for model in [*Model, None]:
+        assert manifest.installer_write_registers(model) >= PDU_INSTALLER_WRITE_REGISTERS - {26}
+
+
+@pytest.mark.asyncio
+async def test_installer_command_admits_hr26_on_gen3():
+    from givenergy_modbus.client.commands import set_grid_port_max_power_output
+
+    client = _client(_caps(Model.HYBRID_GEN3))
+    await client.installer_command(set_grid_port_max_power_output(5000, 5000), dry_run=True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("caps", [_caps(Model.HYBRID_GEN1), _caps(Model.HYBRID_HV_GEN3), _caps(Model.AC), None])
+async def test_installer_command_rejects_hr26_off_gen3(caps):
+    from givenergy_modbus.client.commands import set_grid_port_max_power_output
+
+    client = _client(caps)
+    with pytest.raises(InvalidPduState, match=r"HR\(26\)"):
+        await client.installer_command(set_grid_port_max_power_output(3600, 5000), dry_run=True)
+
+
+@pytest.mark.asyncio
+async def test_one_shot_command_rejects_hr26_even_on_gen3():
+    from givenergy_modbus.client.commands import set_grid_port_max_power_output
+
+    client = _client(_caps(Model.HYBRID_GEN3))
+    with pytest.raises(InvalidPduState):
+        await client.one_shot_command(set_grid_port_max_power_output(5000, 5000), dry_run=True)
+
+
+def test_hr26_uninstaller_request_rejected_at_pdu():
+    with pytest.raises(InvalidPduState, match=r"HR\(26\)"):
+        WriteHoldingRegisterRequest(26, 5000).ensure_valid_state()
+
+
+def test_set_grid_port_max_power_output_bounds():
+    from givenergy_modbus.client.commands import set_grid_port_max_power_output
+
+    [req] = set_grid_port_max_power_output(5000, 5000)
+    assert (req.register, req.value, req.installer) == (26, 5000, True)
+    assert set_grid_port_max_power_output(0, 3600)[0].value == 0
+    for watts, rated in [(5001, 5000), (-1, 5000), (3600, 0)]:
+        with pytest.raises(ValueError):
+            set_grid_port_max_power_output(watts, rated)
+    for bad in [True, 3600.5, "3600"]:
+        with pytest.raises(ValueError):
+            set_grid_port_max_power_output(bad, 5000)  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("caps", [_caps(Model.HYBRID_GEN1), _caps(Model.AC), None])
+async def test_raw_send_rejects_hr26_off_gen3(caps):
+    """The model gate also holds at the send boundary, so a raw execute() can't bypass it."""
+    client = _client(caps)
+    req = WriteHoldingRegisterRequest(26, 5000, installer=True)
+    with pytest.raises(InvalidPduState, match=r"HR\(26\)"):
+        await client.send_request_and_await_response(req, timeout=0.01, retries=0)
+    with pytest.raises(InvalidPduState, match=r"HR\(26\)"):
+        await client.execute([req], timeout=0.01, retries=0)
+
+
+def test_model_gated_write_permitted_only_gates_listed_registers():
+    assert manifest.model_gated_write_permitted(26, Model.HYBRID_GEN3)
+    assert not manifest.model_gated_write_permitted(26, Model.HYBRID_GEN1)
+    assert not manifest.model_gated_write_permitted(26, None)
+    assert manifest.model_gated_write_permitted(308, None)
+    assert manifest.model_gated_write_permitted(96, Model.HYBRID_GEN1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("address", [0x32, 0x33, 0x00])
+async def test_raw_send_rejects_hr26_not_addressed_to_inverter(address):
+    """On Gen 3, HR26 must target the inverter (0x11); 0x32+ is where battery packs sit."""
+    client = _client(_caps(Model.HYBRID_GEN3))
+    req = WriteHoldingRegisterRequest(26, 5000, installer=True, device_address=address)
+    with pytest.raises(InvalidPduState, match=r"HR\(26\)"):
+        await client.installer_command([req])
+    with pytest.raises(InvalidPduState, match=r"HR\(26\)"):
+        await client.execute([req], timeout=0.01, retries=0)
+
+
+def test_model_gated_write_permitted_checks_address():
+    assert manifest.model_gated_write_permitted(26, Model.HYBRID_GEN3, 0x11)
+    assert not manifest.model_gated_write_permitted(26, Model.HYBRID_GEN3, 0x32)
+    assert manifest.model_gated_write_permitted(308, Model.HYBRID_GEN1, 0x32)
+
+
+@pytest.mark.asyncio
+async def test_installer_dry_run_rejects_hr26_not_addressed_to_inverter():
+    """The preflight catches a wrong address before any write in the batch is queued."""
+    client = _client(_caps(Model.HYBRID_GEN3))
+    req = WriteHoldingRegisterRequest(26, 5000, installer=True, device_address=0x32)
+    with pytest.raises(InvalidPduState, match=r"0x32"):
+        await client.installer_command([req], dry_run=True)

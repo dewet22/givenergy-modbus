@@ -209,6 +209,11 @@ INSTALLER_WRITE_REGISTERS: frozenset[int] = frozenset(
         81,  # AC Underfrequency Limit
         82,  # AC Overfrequency Limit
         83,  # AC Voltage Protection 10 Minute Average
+        # --- Grid export limit ---
+        26,  # Grid port max power output (W). Write UNVALIDATED (#423): readable on real
+        #      hardware, but nobody has shown a write is accepted, that it governs export,
+        #      or that it survives a reboot. Model-gated to HYBRID_GEN3 at the client, in
+        #      installer_command() and at the send boundary (manifest.model_gated_write_permitted).
         # --- Grid import limits ---
         101,  # Grid Import Limit
         102,  # Grid Import Limit Enabled (boolean)
