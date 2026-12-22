@@ -656,6 +656,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#battery-pause-model-and-firmware-gated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Battery pause (model- and firmware-gated)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#three-phase" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1231,6 +1242,17 @@
     <span class="md-ellipsis">
       
         AC-coupled config (AC / All-in-One models)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#battery-pause-model-and-firmware-gated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Battery pause (model- and firmware-gated)
       
     </span>
   </a>
@@ -1908,24 +1930,6 @@ at call sites.</p>
 <td>Enable EPS</td>
 <td>bool</td>
 </tr>
-<tr>
-<td>318</td>
-<td><code>battery_pause_mode</code></td>
-<td>Pause battery</td>
-<td><code>BatteryPauseMode</code> enum</td>
-</tr>
-<tr>
-<td>319</td>
-<td><code>battery_pause_slot_start</code></td>
-<td>Pause slot start</td>
-<td>HHMM</td>
-</tr>
-<tr>
-<td>320</td>
-<td><code>battery_pause_slot_end</code></td>
-<td>Pause slot end</td>
-<td>HHMM</td>
-</tr>
 </tbody>
 </table>
 <div class="admonition note">
@@ -1934,6 +1938,44 @@ at call sites.</p>
 wire capture).  The range floor is 1 for AC inverters.  DC-coupled models keep
 a 0-floor for HR111 / HR112.</p>
 </div>
+<h4 id="battery-pause-model-and-firmware-gated">Battery pause (model- and firmware-gated)<a class="headerlink" href="#battery-pause-model-and-firmware-gated" title="Permanent link">&para;</a></h4>
+<p>Not part of the AC-config gate: <code>one_shot_command()</code> admits these per model and ARM
+firmware (<code>manifest.battery_pause_write_registers()</code>). Unknown firmware on a gated model
+is rejected.</p>
+<table>
+<thead>
+<tr>
+<th>HR</th>
+<th>Field name</th>
+<th>Description</th>
+<th>Range</th>
+<th>Accepted on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>318</td>
+<td><code>battery_pause_mode</code></td>
+<td>Pause battery</td>
+<td><code>BatteryPauseMode</code> enum</td>
+<td>All-in-One; AC (ARM fw ≥ 200); Gen 1 hybrid (ARM fw 187–499); Gen 3 hybrid (ARM fw 316)</td>
+</tr>
+<tr>
+<td>319</td>
+<td><code>battery_pause_slot_start</code></td>
+<td>Pause slot start</td>
+<td>HHMM</td>
+<td>All-in-One; Gen 3 hybrid (ARM fw 316)</td>
+</tr>
+<tr>
+<td>320</td>
+<td><code>battery_pause_slot_end</code></td>
+<td>Pause slot end</td>
+<td>HHMM</td>
+<td>All-in-One; Gen 3 hybrid (ARM fw 316)</td>
+</tr>
+</tbody>
+</table>
 <h4 id="three-phase">Three-phase<a class="headerlink" href="#three-phase" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -2423,11 +2465,12 @@ unit encoding are unconfirmed on live hardware — treat the raw value as uint16
 until a confirming capture is available.</p>
 </div>
 <h4 id="plant-and-inverter-operating-config-ac-block-hr300359">Plant and inverter operating config (AC block, HR300–359)<a class="headerlink" href="#plant-and-inverter-operating-config-ac-block-hr300359" title="Permanent link">&para;</a></h4>
-<p>This block is polled on AC-coupled and All-in-One inverters (<code>has_ac_config_block</code>), so
+<p>This block is polled on AC-coupled and All-in-One inverters (<code>has_ac_config_block</code>), and on
+the Gen 3 hybrid with ARM fw 316 (<code>polls_hr300_for_pause</code>), so
 these registers are now <strong>decoded for read-back</strong> — a consumer can read the current value
 before issuing an installer write. The field names below are the getter fields in
 <code>model/inverter.py</code>. Scale/semantics are unconfirmed on live hardware (raw <code>uint16</code> unless
-noted), but raw read-back is correct regardless. On non-AC/AIO models the block is not
+noted), but raw read-back is correct regardless. On other models the block is not
 polled and these fields read <code>None</code>.</p>
 <p><strong>HR301 (<code>plant_role</code>) is decode-only</strong> — it is not in <code>INSTALLER_WRITE_REGISTERS</code>, so
 <code>installer_command()</code> will reject a write to it. It appears here only because it decodes
