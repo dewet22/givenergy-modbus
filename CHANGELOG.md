@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.15.0] - 2026-12-22
+
+### ✨ Added
+
+- add per-slot SOC targets for All-in-One charge/discharge slots 1-2 (hass#319) ([704c914](https://github.com/dewet22/givenergy-modbus/commit/704c9148a141e708e84268e314f93f57b7b39e83))
+
+### 🐛 Fixed
+
+- route three-phase inherited IR0-239 fields to native registers or None on HYBRID_3PH (hass#328) ([85a56d7](https://github.com/dewet22/givenergy-modbus/commit/85a56d79d9ee3b97e488c99d8ce62de01a93017d))
+
+### 🔧 Maintenance
+
+- add a tracked review bar for adversarial reviews ([9c36905](https://github.com/dewet22/givenergy-modbus/commit/9c36905639aaccf5e8424b9dcd0d967027a45ea4))
+- refresh uv.lock to clear Dependabot alerts ([972d039](https://github.com/dewet22/givenergy-modbus/commit/972d039f33984efeffff6df522eae13f27db07bc))
+
 ## [2.14.0] - 2026-12-22
 
 ### ✨ Added
