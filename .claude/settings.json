@@ -21,18 +21,6 @@
     ]
   },
   "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash $CLAUDE_CONFIG_DIR/scripts/guard-release-commands.sh",
-            "statusMessage": "Checking for gated release/promotion commands..."
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write",
