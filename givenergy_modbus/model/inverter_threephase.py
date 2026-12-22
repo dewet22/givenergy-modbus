@@ -1,7 +1,7 @@
 """GivEnergy three-phase inverter data model."""
 
 import warnings
-from typing import ClassVar, NoReturn
+from typing import Any, ClassVar, NoReturn
 
 from pydantic import ConfigDict, computed_field, create_model
 
@@ -18,7 +18,7 @@ from givenergy_modbus.model.inverter import (
     Status,
     _battery_max_power,
 )
-from givenergy_modbus.model.register import HR, IR, RegisterGetter, RegisterMetadataMixin
+from givenergy_modbus.model.register import HR, IR, Register, RegisterGetter, RegisterMetadataMixin
 from givenergy_modbus.model.register import Converter as C
 from givenergy_modbus.model.register import RegisterDefinition as Def
 
@@ -417,6 +417,12 @@ _THREE_PHASE_LUT = {
     "p_meter_active_ac2": Def(C.int16, None, IR(1084)),
     "p_meter_active_ac3": Def(C.int16, None, IR(1085)),
     "p_load_all": Def(C.uint32, C.deci, IR(1089), IR(1090), max=100000),
+    # IR(1086-1088): per-phase LOAD power (installer LOAD_POWER_R/S/T, unsigned W). They sum to
+    # p_load_all on every frame of the hass#328 capture (e.g. 454 + 366 + 24 = 844 W) and of
+    # lamztib's GIV-3HY-11 capture. New names: p_load_ac* already hard-fails as a #185 rename.
+    "p_load_active_ac1": Def(C.uint16, None, IR(1086)),
+    "p_load_active_ac2": Def(C.uint16, None, IR(1087)),
+    "p_load_active_ac3": Def(C.uint16, None, IR(1088)),
     "p_inverter_active_ac1": Def(C.int16, None, IR(1091)),
     "p_inverter_active_ac2": Def(C.int16, None, IR(1092)),
     "p_inverter_active_ac3": Def(C.int16, None, IR(1093)),
@@ -540,6 +546,100 @@ class ThreePhaseInverterRegisterGetter(RegisterGetter):
         if k not in _DROP_ON_THREE_PHASE
     }
 
+    def __init__(self, obj, model: Model | None = None) -> None:
+        super().__init__(obj)
+        self._model = model
+        self._repair: bool | None = None
+
+    def _low_ir_repair_active(self) -> bool:
+        """True when this unit's model leaves the single-phase IR(0-239) block empty (hass#328).
+
+        On HYBRID_3PH firmware that block reads all zero (wire-proven on two units), so the
+        inherited names with a verified native register are routed to it (_NATIVE_ROUTES, plus
+        the derived p_grid_out / p_load_demand) and every other inherited IR(0-239) field reads
+        None rather than a fake 0. Gated on the resolved model, not the class: units only
+        *classified* three-phase (e.g. the misdetected AIO in hass#329) populate the block and
+        keep their values. Uses the caller's model when given (Plant passes its detected one),
+        else resolves it from HR(0)/HR(21); an unknown or unreadable identity leaves the decode
+        untouched.
+        """
+        if self._repair is None:
+            from givenergy_modbus.model.inverter import resolve_model
+            from givenergy_modbus.model.manifest import has_capability
+
+            model = self._model
+            if model is None:
+                dtc, arm_fw = super().get("device_type_code"), super().get("arm_firmware_version")
+                if dtc is not None and arm_fw is not None:
+                    try:
+                        model = resolve_model(int(dtc, 16), int(arm_fw))
+                    except (TypeError, ValueError):
+                        model = None
+            repair = has_capability("single_phase_ir_block_unpopulated", model)
+            if model is None:
+                return repair  # identity not readable yet: re-resolve on the next read
+            self._repair = repair
+        return self._repair
+
+    def get(self, key: str, default: Any = None) -> Any:
+        """Return a named value, applying the IR(0-239) repair on models that leave it empty."""
+        if key not in _INHERITED_LOW_IR_FIELDS or not self._low_ir_repair_active():
+            return super().get(key, default)
+        if key in _NATIVE_ROUTES:
+            return super().get(_NATIVE_ROUTES[key])
+        if key == "p_grid_out":
+            p_import, p_export = super().get("p_meter_import"), super().get("p_meter_export")
+            if p_import is None or p_export is None:
+                return None
+            return round(p_export - p_import)  # +ve = export, as on single-phase
+        if key == "p_load_demand":
+            p_load = super().get("p_load_all")
+            return None if p_load is None else round(p_load)
+        return None
+
+    @classmethod
+    def registers_of(cls, name: str) -> "tuple[Register, ...]":
+        """Backing registers, including the native ones a repaired field may be sourced from.
+
+        This is a class-level answer, so it can't know whether a given unit gets the
+        IR(0-239) repair: for repaired names it returns the inherited registers *and* the
+        native sources, so a freshness check over all of them never passes on a stale bank.
+        """
+        regs = super().registers_of(name)
+        for source in _REPAIR_SOURCES.get(name, ()):
+            regs += tuple(r for r in super().registers_of(source) if r not in regs)
+        return regs
+
+
+# Inherited single-phase names backed by IR(0-239) — every one reads zero on models that
+# leave that block empty (ThreePhaseInverterRegisterGetter.build). Derived, not listed, so
+# a field later added to the single-phase LUT is covered automatically.
+_INHERITED_LOW_IR_FIELDS: tuple[str, ...] = tuple(
+    name
+    for name, defn in ThreePhaseInverterRegisterGetter.REGISTER_LUT.items()
+    if name not in _THREE_PHASE_LUT and any(isinstance(r, IR) and r.index < 240 for r in defn.registers)
+)
+
+# Inherited names with a verified native three-phase source (hass#328: native values are
+# internally consistent — PV strings sum exactly, load = inverter out - export).
+_NATIVE_ROUTES: dict[str, str] = {
+    "e_grid_in_day": "e_import_today",
+    "e_grid_in_total": "e_import_total",
+    "e_grid_out_day": "e_export_today",
+    "e_grid_out_total": "e_export_total",
+    "e_pv1_day": "e_pv1_today",
+    "e_pv2_day": "e_pv2_today",
+    "e_pv_generation_today": "e_pv_today",
+    "e_pv_generation_total": "e_pv_total",
+}
+
+# Native fields each repaired name may be sourced from (drives registers_of()).
+_REPAIR_SOURCES: dict[str, tuple[str, ...]] = {
+    **{name: (native,) for name, native in _NATIVE_ROUTES.items()},
+    "p_grid_out": ("p_meter_import", "p_meter_export"),
+    "p_load_demand": ("p_load_all",),
+}
+
 
 _ThreePhaseInverterBase = create_model(  # type: ignore[call-overload]
     "ThreePhaseInverter",
@@ -569,9 +669,13 @@ class ThreePhaseInverter(  # type: ignore[valid-type,misc]
     REGISTER_GETTER: ClassVar[type[RegisterGetter]] = ThreePhaseInverterRegisterGetter
 
     @classmethod
-    def from_register_cache(cls, register_cache) -> "ThreePhaseInverter":
-        """Construct a ThreePhaseInverter from a RegisterCache."""
-        return cls.model_validate(ThreePhaseInverterRegisterGetter(register_cache).build())
+    def from_register_cache(cls, register_cache, model: Model | None = None) -> "ThreePhaseInverter":
+        """Construct a ThreePhaseInverter from a RegisterCache.
+
+        ``model`` is the detected model when known (Plant passes it); without it the model is
+        resolved from the cache's HR(0)/HR(21), which an IR-only refresh may not have yet.
+        """
+        return cls.model_validate(ThreePhaseInverterRegisterGetter(register_cache, model).build())
 
     def p_pv(self) -> int | None:
         """Computes the total PV power across both strings, or None if either is unavailable."""
@@ -713,7 +817,8 @@ class ThreePhaseInverter(  # type: ignore[valid-type,misc]
     # cross-correlation (#174) confirmed it is PV-generation-today. Renamed to
     # e_pv_generation_today (inherited from the single-phase LUT, IR44); this alias
     # preserves back-compat. Note: the verified three-phase PV-generation register is
-    # e_pv_today (IR1412/3) — IR(44) leaks via single-phase inheritance and is
+    # e_pv_today (IR1412/3). IR(44) leaks via single-phase inheritance; on HYBRID_3PH the
+    # getter now routes e_pv_generation_today to e_pv_today (hass#328), elsewhere it is
     # unverified on three-phase hardware (see #48).
     @property
     def e_inverter_out_day(self) -> float | None:
@@ -722,8 +827,8 @@ class ThreePhaseInverter(  # type: ignore[valid-type,misc]
         The old name is a GivTCP-era mislabel.
 
         The old `e_inverter_out_day` name was a GivTCP-era mislabel; IR44
-        (`e_pv_generation_today`) leaks via single-phase LUT inheritance and is
-        unverified on three-phase hardware. This alias returns `e_pv_today`
+        (`e_pv_generation_today`) leaks via single-phase LUT inheritance (routed to
+        `e_pv_today` on HYBRID_3PH, unverified on other three-phase models). This alias returns `e_pv_today`
         directly so consumers following the deprecation warning get the same
         value they were reading via the alias.
         """
@@ -982,7 +1087,7 @@ def select_inverter(model: Model, register_cache) -> "SinglePhaseInverter | Thre
     from givenergy_modbus.model.manifest import has_capability
 
     if has_capability("is_three_phase", model):
-        return ThreePhaseInverter.from_register_cache(register_cache)
+        return ThreePhaseInverter.from_register_cache(register_cache, model)
     return SinglePhaseInverter.from_register_cache(register_cache)
 
 
