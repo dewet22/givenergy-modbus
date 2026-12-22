@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.16.0] - 2026-12-22
+
+### ✨ Added
+
+- allow battery pause mode/slot writes, gated by model and ARM firmware ([f545eb2](https://github.com/dewet22/givenergy-modbus/commit/f545eb28ce191545e75c5aa518c90f33df261197))
+- battery pause (HR318-320) on HYBRID_GEN3 ([c233086](https://github.com/dewet22/givenergy-modbus/commit/c2330861ba2df926b0f388e1ee510cb905343cc7))
+
+### 🔧 Maintenance
+
+- require write evidence before widening the Gen 3 pause range ([7b41637](https://github.com/dewet22/givenergy-modbus/commit/7b416373a546b82be940bc576fe66a81419ac1bf))
+
 ## [2.15.0] - 2026-12-22
 
 ### ✨ Added
