@@ -14,6 +14,7 @@ until now, so the membership had never been exercised against hardware.
 See ``tests/fixtures/captures/hybrid_hv_gen3_a/README.md`` for provenance.
 """
 
+from datetime import time
 from pathlib import Path
 
 import pytest
@@ -23,7 +24,9 @@ from givenergy_modbus.model.inverter import Model, SinglePhaseInverter, resolve_
 from givenergy_modbus.model.inverter_threephase import ThreePhaseInverter, select_inverter
 from givenergy_modbus.model.manifest import has_capability
 from givenergy_modbus.model.plant import Plant
-from givenergy_modbus.model.register import IR
+from givenergy_modbus.model.register import HR, IR
+from givenergy_modbus.model.register_cache import RegisterCache
+from givenergy_modbus.model.slot_map import EXTENDED_SLOTS
 from givenergy_modbus.pdu import TransparentResponse
 from givenergy_modbus.testing.mock_plant import plant_from_capture
 
@@ -159,3 +162,27 @@ def test_hv_topology_decodes_from_capture(replayed_plant: Plant):
     for addr in (0x50, 0x51, 0x52):
         bmu = Bmu.from_register_cache(replayed_plant.register_caches[addr])
         assert bmu.is_valid(), f"BMU 0x{addr:02x} not valid"
+
+
+# givenergy-hass#295 follow-up: the reporter's directed HR(0,60)/HR(60,60)/HR(120,60) probes on
+# the same unit. They settle the README's open question: the controls the single-phase write
+# surface targets hold this unit's real settings at the single-phase addresses.
+_HR_PROBES = _CAPTURE.parent / "hr_probes_hass295.txt"
+
+
+def test_control_registers_sit_at_single_phase_addresses():
+    regs = {}
+    for line in _HR_PROBES.read_text().splitlines():
+        if line.startswith("0x11:HR("):
+            bank, hexdump = line.split()
+            base = int(bank[len("0x11:HR(") :].split(",")[0])
+            regs.update({HR(base + i): int(hexdump[i * 4 : i * 4 + 4], 16) for i in range(60)})
+    assert len(regs) == 180
+    assert resolve_model(regs[HR(0)], regs[HR(21)]) is Model.HYBRID_HV_GEN3
+    inv = SinglePhaseInverter.from_register_cache(RegisterCache(regs))
+    assert inv.slot_map is EXTENDED_SLOTS
+    assert (inv.charge_slot_1.start, inv.charge_slot_1.end) == (time(15, 0), time(15, 30))  # HR94/95
+    assert (inv.discharge_slot_1.start, inv.discharge_slot_1.end) == (time(19, 0), time(20, 1))  # HR56/57
+    assert inv.charge_target_soc == 65  # HR116
+    assert inv.battery_soc_reserve == 4  # HR110
+    assert inv.enable_charge_target is True
