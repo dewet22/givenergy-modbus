@@ -1977,11 +1977,26 @@ class Plant(GivEnergyBaseModel):
         Three-phase units leave the HR(19)/HR(21) firmware words at 0 and report firmware at
         IR(1325) (DSP) / IR(1327) (ARM) instead, as ``ThreePhaseInverter.firmware_version``
         does; on those the firmware fields come from there, and are None until the first
-        ``refresh()`` has read that bank.
+        ``refresh()`` has read that bank. Before detect() the model resolved from the DTC
+        decides that.
+
+        ``firmware_version`` is always the ``D<dsp>-A<arm>`` form built from the HR firmware
+        words. A Gateway also reports its own display string (``GatewayV1/V2.software_version``,
+        e.g. ``GAAA0014``), which is what GivEnergy's app shows; use that for display on a
+        Gateway plant.
         """
-        address = self.capabilities.inverter_address if self.capabilities else 0x11
-        cache = self.register_caches.get(address)
-        if cache is None or cache.get(HR(0)) is None:
+        # The capability-selected cache first, then 0x11, where detect()'s HR(0,60) read lands
+        # even when a persisted pre-#189 capability still points at 0x31 (as inverter_serial).
+        addresses = [self.capabilities.inverter_address] if self.capabilities else []
+        cache = next(
+            (
+                c
+                for addr in dict.fromkeys([*addresses, 0x11])
+                if (c := self.register_caches.get(addr)) is not None and c.get(HR(0)) is not None
+            ),
+            None,
+        )
+        if cache is None:
             return None
         fields = _IdentityRegisterGetter(cache).build()
         dtc = fields.get("device_type_code")
@@ -1994,7 +2009,12 @@ class Plant(GivEnergyBaseModel):
                 model = None
         dsp_fw = fields.get("dsp_firmware_version")
         firmware = fields.get("firmware_version")
-        if self.capabilities is not None and self.capabilities.is_three_phase:
+        three_phase = (
+            self.capabilities.is_three_phase
+            if self.capabilities is not None
+            else model is not None and manifest.has_capability("is_three_phase", model)
+        )
+        if three_phase:
             tph = ThreePhaseInverterRegisterGetter(cache)
             arm_fw = tph.get("tph_arm_firmware_version")
             dsp_fw = tph.get("ac_dsp_firmware_version")

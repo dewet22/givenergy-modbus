@@ -196,6 +196,28 @@ def test_identity_prefers_detected_model():
     assert plant.identity.arm_firmware_version == 449
 
 
+def test_identity_three_phase_firmware_none_before_detect():
+    """Before detect(), a three-phase DTC still reads firmware from IR(1325/1327), not the zero HR words."""
+    plant = Plant()
+    plant.register_caches[0x11] = RegisterCache({HR(0): 0x4004, HR(19): 0, HR(21): 0})
+    ident = plant.identity
+    assert ident.model is Model.HYBRID_3PH
+    assert ident.firmware_version is None and ident.arm_firmware_version is None
+    plant.register_caches[0x11].update({IR(1325): 11043, IR(1327): 11121})
+    assert plant.identity.firmware_version == "D0.11043-A0.11121"
+
+
+def test_identity_falls_back_to_0x11_under_a_persisted_0x31_capability():
+    """A pre-#189 capability pointing at 0x31 doesn't hide the identity detect() read at 0x11."""
+    plant = Plant()
+    plant.register_caches[0x11] = RegisterCache({HR(0): 0x2001, HR(21): 449})
+    plant.capabilities = PlantCapabilities(
+        device_type=Model.HYBRID_GEN1, arm_firmware_version=449, inverter_address=0x31
+    )
+    assert plant.identity is not None
+    assert plant.identity.device_type_code == "2001"
+
+
 def test_identity_three_phase_firmware_none_until_ir_bank_read():
     """On three-phase, firmware comes from IR(1325)/IR(1327): None before refresh, not "D0.0-A0.0"."""
     plant = Plant()
