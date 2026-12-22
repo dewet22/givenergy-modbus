@@ -1337,10 +1337,10 @@ class SinglePhaseInverter(  # type: ignore[valid-type,misc]
         identity routing already makes e_pv_generation_today None there, so the pv term's
         None-propagation below returns None with no separate AC/AIO guard needed. A
         candidate corrected-AIO formula was evaluated against wire evidence and failed
-        the evidence gate; see manifest.py's module comment. In practice
-        e_battery_charge_today only routes on HYBRID_GEN1 today (see
-        manifest.VALUE_SOURCES / #184), so the field is currently GEN1-effective and
-        returns None on other DC models until that map widens.
+        the evidence gate; see manifest.py's module comment. Among DC models,
+        e_battery_charge_today routes only on HYBRID_GEN1, GEN2 and GEN3 (see
+        manifest.VALUE_SOURCES / #184), so the field returns None on other DC models until
+        that map widens.
 
         Only daily is offered: the lifetime equivalent needs e_ac_charge_total, which
         single-phase firmware does not expose (three-phase only, IR1378/9).

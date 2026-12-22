@@ -39,6 +39,35 @@ def test_hybrid_gen2_daily_battery_energy_routes_to_alt1():
     assert inv.e_battery_discharge_total is None
 
 
+def test_hybrid_gen3_daily_battery_energy_routes_to_alt1():
+    """HYBRID_GEN3 reports daily battery energy at alt1 (IR36/37), like GEN2.
+
+    Regression for hass#309: on a Gen3 3.6 hybrid (dtc 0x2003, arm 318) the canonical daily
+    charge/discharge energy sensors read unavailable because GEN3 was undeclared in
+    VALUE_SOURCES. Field capture: IR(36)=43 -> 4.3 kWh charge, IR(37)=42 -> 4.2 kWh discharge,
+    alt2 daily 0. The alt1 total (IR180/181) also read 0, so totals stay None.
+    """
+    inv = SinglePhaseInverter.from_register_cache(
+        RegisterCache(
+            {
+                HR(0): 0x2003,
+                HR(21): 318,
+                IR(36): 43,
+                IR(37): 42,
+                IR(180): 0,
+                IR(181): 0,
+                IR(182): 0,
+                IR(183): 0,
+            }
+        )
+    )
+    assert resolve_model(0x2003, 318) is Model.HYBRID_GEN3
+    assert inv.e_battery_charge_today == 4.3
+    assert inv.e_battery_discharge_today == 4.2
+    assert inv.e_battery_charge_total is None
+    assert inv.e_battery_discharge_total is None
+
+
 def test_hybrid_gen1_arm451_daily_battery_energy_routes_to_alt1():
     """GEN1 ARM 451 reports daily battery energy at alt1 (IR36/37), not alt2 (IR182/183).
 
@@ -2209,18 +2238,18 @@ def test_e_pv_direct_today_none_on_ineligible_models():
 
 
 def test_e_pv_direct_today_none_when_battery_charge_unavailable():
-    """A DC model with no battery-charge routing (e.g. GEN3) → None, not a wrong value.
+    """A DC model with no battery-charge routing (e.g. GEN4) → None, not a wrong value.
 
-    e_battery_charge_today only routes on HYBRID_GEN1 among DC models, so GEN3 returns
-    None and the field propagates that rather than treating charge as zero.
+    e_battery_charge_today has no GEN4 row in VALUE_SOURCES, so GEN4 returns None and the
+    field propagates that rather than treating charge as zero.
     """
     from givenergy_modbus.model.register import HR, IR
 
-    gen3 = SinglePhaseInverter.from_register_cache(
-        RegisterCache({HR(0): 0x2003, HR(21): 303, IR(44): 100, IR(25): 10, IR(35): 40})
+    gen4 = SinglePhaseInverter.from_register_cache(
+        RegisterCache({HR(0): 0x8301, HR(21): 303, IR(44): 100, IR(25): 10, IR(35): 40, IR(36): 50})
     )
-    assert gen3.e_battery_charge_today is None
-    assert gen3.e_pv_direct_today is None  # type: ignore[attr-defined]
+    assert gen4.e_battery_charge_today is None
+    assert gen4.e_pv_direct_today is None  # type: ignore[attr-defined]
 
     # Missing ac_charge (IR35) on an otherwise-eligible GEN1 → None (no partial guess).
     no_ac = SinglePhaseInverter.from_register_cache(
@@ -2401,11 +2430,11 @@ def test_battery_energy_facade_routes_by_model():
     assert aio.e_battery_charge_total is None
     assert aio.e_battery_discharge_total is None
 
-    # Undeclared model (HYBRID_GEN3, fw>302) → None for all four despite populated regs.
-    gen3 = SinglePhaseInverter.from_register_cache(
+    # Undeclared model (HYBRID_GEN4) → None for all four despite populated regs.
+    gen4 = SinglePhaseInverter.from_register_cache(
         RegisterCache(
             {
-                HR(0): 0x2003,
+                HR(0): 0x8301,
                 HR(21): 303,
                 IR(36): 111,
                 IR(37): 222,
@@ -2416,10 +2445,10 @@ def test_battery_energy_facade_routes_by_model():
             }
         )
     )
-    assert gen3.e_battery_charge_today is None
-    assert gen3.e_battery_discharge_today is None
-    assert gen3.e_battery_charge_total is None
-    assert gen3.e_battery_discharge_total is None
+    assert gen4.e_battery_charge_today is None
+    assert gen4.e_battery_discharge_today is None
+    assert gen4.e_battery_charge_total is None
+    assert gen4.e_battery_discharge_total is None
 
     # No model at all (DTC/arm unset) → None: can't resolve a specific model to route by.
     bare = SinglePhaseInverter.from_register_cache(RegisterCache({IR(36): 110, IR(183): 220}))
