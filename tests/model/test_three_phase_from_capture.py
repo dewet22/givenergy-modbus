@@ -207,3 +207,59 @@ def test_multi_module_inverter_and_meters_decode(multi_module_plant: Plant):
     assert m1.is_valid() and m2.is_valid()  # type: ignore[attr-defined]
     assert m1.v_phase_1 == pytest.approx(232.2)  # type: ignore[attr-defined]
     assert m2.v_phase_1 == pytest.approx(232.1)  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------
+# hass#328: inherited single-phase IR(0-239) fields on HYBRID_3PH
+# ---------------------------------------------------------------------------
+
+_DETECT_CAPTURE = _CAPTURE.parent / "giv3hy11_da011_detect_10min.log"
+
+
+@pytest.fixture(scope="module")
+def detected_inverter() -> ThreePhaseInverter:
+    """Lamztib's GIV-3HY-11 detect capture: HR(0)=0x4004 → HYBRID_3PH, IR(0-239) all zero on the wire."""
+    return ThreePhaseInverter.from_register_cache(plant_from_capture(_DETECT_CAPTURE).register_caches[0x11])
+
+
+@pytest.mark.timeout(15)
+def test_inherited_energy_names_route_to_native_registers(detected_inverter: ThreePhaseInverter):
+    """The single-phase names consumers read now carry the native three-phase values, not IR(0-239)'s zeros."""
+    inv = detected_inverter
+    assert inv.e_grid_in_day == pytest.approx(19.8) == inv.e_import_today  # type: ignore[attr-defined]
+    assert inv.e_grid_in_total == pytest.approx(18249.6) == inv.e_import_total  # type: ignore[attr-defined]
+    assert inv.e_grid_out_day == pytest.approx(21.7) == inv.e_export_today  # type: ignore[attr-defined]
+    assert inv.e_grid_out_total == pytest.approx(14501.3) == inv.e_export_total  # type: ignore[attr-defined]
+    assert inv.e_pv_generation_today == pytest.approx(25.4) == inv.e_pv_today  # type: ignore[attr-defined]
+    assert inv.e_pv_generation_total == pytest.approx(6660.0) == inv.e_pv_total  # type: ignore[attr-defined]
+    assert inv.e_pv1_day == inv.e_pv1_today  # type: ignore[attr-defined]
+    assert inv.e_pv2_day == inv.e_pv2_today  # type: ignore[attr-defined]
+
+
+@pytest.mark.timeout(15)
+def test_inherited_power_names_derive_from_native_registers(detected_inverter: ThreePhaseInverter):
+    inv = detected_inverter
+    # +ve = export, as on single-phase: the meter reads 3 W import, 0 W export.
+    assert inv.p_meter_import == pytest.approx(3.0)  # type: ignore[attr-defined]
+    assert inv.p_grid_out == -3  # type: ignore[attr-defined]
+    assert inv.p_load_demand == 1636  # type: ignore[attr-defined]
+    # IR(1086-1088) per-phase load sums to the total load register.
+    phases = (inv.p_load_active_ac1, inv.p_load_active_ac2, inv.p_load_active_ac3)  # type: ignore[attr-defined]
+    assert phases == (549, 1052, 35)
+    assert sum(phases) == inv.p_load_all  # type: ignore[attr-defined]
+
+
+@pytest.mark.timeout(15)
+def test_inherited_fields_without_native_source_are_none(detected_inverter: ThreePhaseInverter):
+    """Every other inherited IR(0-239) field reports None, not the block's fake zero."""
+    from givenergy_modbus.model.inverter_threephase import _INHERITED_LOW_IR_FIELDS, _NATIVE_ROUTES
+    from givenergy_modbus.model.inverter_threephase import ThreePhaseInverterRegisterGetter as G
+
+    derived = set(_NATIVE_ROUTES) | {"p_grid_out", "p_load_demand"}
+    unsourced = [
+        name
+        for name in _INHERITED_LOW_IR_FIELDS
+        if name not in derived and not G.REGISTER_LUT[name].deprecated  # skip warning aliases
+    ]
+    assert {"p_backup", "e_inverter_in_total", "p_grid_out_ph1", "v_battery"} <= set(unsourced)
+    assert {name: getattr(detected_inverter, name) for name in unsourced} == dict.fromkeys(unsourced)

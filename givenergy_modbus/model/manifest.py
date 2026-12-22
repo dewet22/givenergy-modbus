@@ -192,6 +192,13 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
             Model.ALL_IN_ONE_HYBRID,
         }
     ),
+    # Three-phase models whose firmware leaves the single-phase IR(0-239) block all zero, so
+    # inherited fields there are routed to native registers or reported None (hass#328).
+    # Wire-proven on two HYBRID_3PH units (GIV-3HY-11). AC_3PH, AIO_COMMERCIAL and
+    # ALL_IN_ONE_HYBRID stay out until a capture shows the same (the hass#329 unit classified
+    # ALL_IN_ONE_HYBRID does populate IR(0-59)). Known gap: HYBRID_3PH also covers DTC 0x4007
+    # (GIV-PM-30/50 power module), unproven; the evidence is the 3HY family (0x4004).
+    "single_phase_ir_block_unpopulated": frozenset({Model.HYBRID_3PH}),
     # AC-coupled inverters — no integrated DC battery.
     "is_ac_coupled": frozenset({Model.AC, Model.AC_3PH}),
     # Models that expose the HR(300-359) AC-output config block: export_priority

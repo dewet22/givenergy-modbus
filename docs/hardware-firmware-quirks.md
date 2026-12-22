@@ -153,3 +153,26 @@ scales the v4.1.5 energy registers correctly via `deci`; that batch was a doc ca
 not a library bug.)
 
 **References.** v4.1.6 revision history.
+
+## Three-phase hybrids leave the single-phase input block empty (IR0-239)
+
+**Symptom.** On a three-phase hybrid, single-phase-named fields (grid import/export
+energy, PV generation, load power, EPS power and so on) read a steady 0 while the
+native three-phase fields beside them carry plausible values.
+
+**Evidence.** On two GIV-3HY-11 units (HYBRID_3PH, HR0 0x4004), IR0-239 answered with
+every register zero on every read, by day and by night. The native IR1000-1413 block
+holds the real figures and is internally consistent: PV strings sum to the PV total,
+load equals inverter output minus export, and the per-phase load registers (IR1086-1088)
+sum to the total load (IR1089/1090).
+
+**Implication.** On HYBRID_3PH the library routes the inherited names that have a
+verified native source to it (`e_grid_in_*`, `e_grid_out_*`, `e_pv1/2_day`,
+`e_pv_generation_*`, plus `p_grid_out` and `p_load_demand` derived from the meter and
+load registers) and reports every other inherited IR0-239 field as None rather than a
+fake 0. The repair is gated on the resolved model, not the inverter class: AC_3PH,
+AIO_COMMERCIAL and ALL_IN_ONE_HYBRID keep the inherited decode until a capture shows the
+same empty block (a unit classified ALL_IN_ONE_HYBRID in hass#329 does populate IR0-59).
+`registers_of()` still reports the inherited registers for these names.
+
+**References.** givenergy-hass#328; the `three_phase_hv_a` fixture captures.

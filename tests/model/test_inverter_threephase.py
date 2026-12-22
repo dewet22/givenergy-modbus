@@ -430,3 +430,90 @@ def test_directional_power_aliases():
     assert empty.grid_export_power is None  # type: ignore[attr-defined]
     assert empty.battery_charge_power is None  # type: ignore[attr-defined]
     assert empty.battery_discharge_power is None  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    ("dtc", "expect_routed"),
+    [
+        (0x4004, True),  # HYBRID_3PH: IR(0-239) wire-proven empty (hass#328)
+        (0x6001, False),  # AC_3PH: unproven, keeps the inherited decode
+        (0x8201, False),  # ALL_IN_ONE_HYBRID: the hass#329 unit populates IR(0-59)
+    ],
+)
+def test_inherited_low_ir_repair_is_gated_on_resolved_model(dtc, expect_routed):
+    from givenergy_modbus.model.register import HR, IR
+    from givenergy_modbus.model.register_cache import RegisterCache
+
+    cache = RegisterCache({HR(0): dtc, HR(21): 0, IR(26): 123, IR(31): 456, IR(1380): 0, IR(1381): 77})
+    inv = ThreePhaseInverter.from_register_cache(cache)
+    if expect_routed:
+        assert inv.e_grid_in_day == pytest.approx(7.7)  # native IR(1380/1381)
+        assert inv.p_backup is None
+    else:
+        assert inv.e_grid_in_day == pytest.approx(12.3)  # inherited IR(26)
+        assert inv.p_backup == 456
+
+
+def test_inherited_low_ir_repair_skipped_when_model_unknown():
+    """No HR(0) yet (e.g. IR-only polling): leave the decode untouched rather than guess."""
+    from givenergy_modbus.model.register import IR
+    from givenergy_modbus.model.register_cache import RegisterCache
+
+    inv = ThreePhaseInverter.from_register_cache(RegisterCache({IR(26): 123, IR(1380): 0, IR(1381): 77}))
+    assert inv.e_grid_in_day == pytest.approx(12.3)
+
+
+@pytest.mark.parametrize("dtc", [0x0000, 0x9001, 0xF001, 0xFFFF])
+def test_unknown_dtc_does_not_break_construction(dtc):
+    """An unknown or corrupt HR(0) leaves the decode untouched instead of raising (as on main)."""
+    from givenergy_modbus.model.register import HR, IR
+    from givenergy_modbus.model.register_cache import RegisterCache
+
+    inv = ThreePhaseInverter.from_register_cache(RegisterCache({HR(0): dtc, HR(21): 0, IR(26): 123}))
+    assert inv.e_grid_in_day == pytest.approx(12.3)
+
+
+def test_explicit_model_applies_repair_without_hr0():
+    """Plant passes its detected model, so an IR-only refresh before load_config() is repaired too."""
+    from givenergy_modbus.model.inverter_threephase import select_inverter
+    from givenergy_modbus.model.register import IR
+    from givenergy_modbus.model.register_cache import RegisterCache
+
+    cache = RegisterCache({IR(26): 123, IR(1380): 0, IR(1381): 77})
+    inv = select_inverter(Model.HYBRID_3PH, cache)
+    assert inv.e_grid_in_day == pytest.approx(7.7)
+    assert select_inverter(Model.AC_3PH, cache).e_grid_in_day == pytest.approx(12.3)
+
+
+@pytest.mark.parametrize(("p_import", "p_export", "expected"), [(0, 1234, 123), (567, 0, -57), (0, 0, 0)])
+def test_p_grid_out_sign_matches_single_phase(p_import, p_export, expected):
+    """+ve = export, the single-phase convention grid_export_power = max(0, p_grid_out) relies on."""
+    from givenergy_modbus.model.register import HR, IR
+    from givenergy_modbus.model.register_cache import RegisterCache
+
+    cache = RegisterCache({HR(0): 0x4004, HR(21): 0, IR(1079): 0, IR(1080): p_import, IR(1081): 0, IR(1082): p_export})
+    assert ThreePhaseInverter.from_register_cache(cache).p_grid_out == expected
+
+
+def test_registers_of_covers_native_sources_of_repaired_fields():
+    """Freshness gates (hass) see the native banks too, so a stale native bank can't pass as fresh."""
+    from givenergy_modbus.model.inverter_threephase import ThreePhaseInverterRegisterGetter as G
+    from givenergy_modbus.model.register import IR
+
+    assert G.registers_of("e_grid_in_day") == (IR(26), IR(1380), IR(1381))
+    assert G.registers_of("p_grid_out") == (IR(30), IR(1079), IR(1080), IR(1081), IR(1082))
+    assert G.registers_of("p_load_demand") == (IR(42), IR(1089), IR(1090))
+    assert G.registers_of("v_battery") == (IR(50),)
+
+
+def test_reused_getter_picks_up_identity_that_arrives_later():
+    """A getter built before HR(0)/HR(21) were cached doesn't pin the "unknown model" answer."""
+    from givenergy_modbus.model.inverter_threephase import ThreePhaseInverterRegisterGetter as G
+    from givenergy_modbus.model.register import HR, IR
+    from givenergy_modbus.model.register_cache import RegisterCache
+
+    cache = RegisterCache({IR(26): 123, IR(1380): 0, IR(1381): 77})
+    getter = G(cache)
+    assert getter.get("e_grid_in_day") == pytest.approx(12.3)
+    cache.update({HR(0): 0x4004, HR(21): 0})
+    assert getter.get("e_grid_in_day") == pytest.approx(7.7)
