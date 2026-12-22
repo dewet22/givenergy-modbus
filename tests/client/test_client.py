@@ -169,6 +169,30 @@ async def test_close_finishes_cleanup_when_wait_closed_times_out():
     assert client.expected_responses == {}
 
 
+async def test_overlapping_closes_close_the_writer_once():
+    """A second close() while the first awaits wait_closed() must not find the writer half-gone."""
+    client = Client(host="foo", port=4321)
+    release = asyncio.Event()
+    writer = MagicMock()
+
+    async def slow_wait_closed():
+        await release.wait()
+
+    writer.wait_closed = AsyncMock(side_effect=slow_wait_closed)
+    client.writer = writer
+    client.reader = MagicMock()
+
+    first = asyncio.ensure_future(client.close())
+    await asyncio.sleep(0)  # first close() is now parked in wait_closed()
+    second = asyncio.ensure_future(client.close())
+    await asyncio.sleep(0)
+    release.set()
+    await asyncio.gather(first, second)  # neither raises AttributeError
+
+    writer.close.assert_called_once()
+    assert not hasattr(client, "writer")
+
+
 async def test_close_cleans_up_then_propagates_unexpected_error():
     """A non-OSError from wait_closed() propagates, but only after the teardown in the finally ran."""
     client = Client(host="foo", port=4321)

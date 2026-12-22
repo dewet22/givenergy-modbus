@@ -599,15 +599,17 @@ class Client:
             if self.network_producer_task:
                 self.network_producer_task.cancel()
             if hasattr(self, "writer") and self.writer:
+                # Take the writer before the first await, so an overlapping close() can't
+                # also close it and then find the attribute already gone.
+                writer = self.writer
+                del self.writer
                 try:
-                    self.writer.close()
-                    await self.writer.wait_closed()
+                    writer.close()
+                    await writer.wait_closed()
                 except OSError as e:
                     # A socket that already died (e.g. after a stalled drain) can raise
                     # TimeoutError / ETIMEDOUT here, not just ConnectionResetError (#613).
                     _logger.debug("close: writer did not close cleanly: %r", e)
-                finally:
-                    del self.writer
         finally:
             if self.network_consumer_task:
                 self.network_consumer_task.cancel()
