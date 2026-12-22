@@ -1215,7 +1215,7 @@ than directly on <code>Plant</code>:</p>
 </tr>
 <tr>
 <td><code>plant.number_batteries</code></td>
-<td>unchanged on LV plants (also <code>plant.capabilities.lv_battery_addresses</code>). <strong>HV plants: semantics changed</strong> — the fork summed BCU module counts here, but this property now counts LV batteries only, so it is 0 on HV. For the fork's total-module count use <code>sum(n for _, n in plant.capabilities.bcu_stacks)</code>, or work with <code>plant.hv_stacks</code> directly</td>
+<td>unchanged on LV plants (also <code>plant.capabilities.lv_battery_addresses</code>). <strong>HV plants: semantics changed</strong> — the fork summed BCU module counts here, but this property now counts LV batteries only, so it is 0 on HV. For the fork's total-module count use <code>plant.number_battery_modules</code>, which counts modules on LV, HV and All-in-One systems alike, or work with <code>plant.hv_stacks</code> directly</td>
 </tr>
 <tr>
 <td><code>plant.HVStack</code></td>
