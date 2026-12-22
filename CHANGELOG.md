@@ -5,6 +5,45 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.18.0] - 2026-12-22
+
+### ✨ Added
+
+- per-slot charge/discharge target SOC writes on 10-slot layouts ([4753682](https://github.com/dewet22/givenergy-modbus/commit/475368278f2777c7e7841f8feb2bd06c52d98f9a))
+- admit HR26 export limit to the installer tier on HYBRID_GEN3, unvalidated (#423) ([b6b7173](https://github.com/dewet22/givenergy-modbus/commit/b6b7173df5728b7565da6de829a5c599b4e2739b))
+- set_enable_charge_target() / enable_charge_target() write only HR 20 ([bf28cc2](https://github.com/dewet22/givenergy-modbus/commit/bf28cc235cda46f92306583ddfb9678f845ca6b0))
+- Plant.battery_pending() exposes the cold-start confirmation hold ([dd8e3f4](https://github.com/dewet22/givenergy-modbus/commit/dd8e3f43c9c284e80e2638a4057dfb05c71eb7f1))
+- Plant.identity and HR(0-59) identity on EMS and Gateway models ([330bcb2](https://github.com/dewet22/givenergy-modbus/commit/330bcb2169034dabb9da2936688e95d66d9bb327))
+- poll and model the EMS's IR(0-59) plant energy counters ([dc2648b](https://github.com/dewet22/givenergy-modbus/commit/dc2648b3d948761f64049df2edaa29b2c90f6a41))
+- three-phase charge/discharge power rate writes (HR 1110 / 1108) ([9fd1616](https://github.com/dewet22/givenergy-modbus/commit/9fd1616a954b6986900276145d775c28658690cd))
+- Gateway reads and admits its charge/discharge rate (HR 313/314) ([3bba8b8](https://github.com/dewet22/givenergy-modbus/commit/3bba8b80d22d41407161db73ef2219e51d979dbf))
+- Ems.set_car_charge_boost() writes HR 2073 ([19b39d5](https://github.com/dewet22/givenergy-modbus/commit/19b39d5ddb4e2648386cba4e07e45b702bf16459))
+- the Gateway uses the 10-slot map ([d044b17](https://github.com/dewet22/givenergy-modbus/commit/d044b17b48aff19a8d9ef5a740aced245c5a11e9))
+
+### 🐛 Fixed
+
+- zero every digit in bytes the capture redactor can't decode ([bd29c47](https://github.com/dewet22/givenergy-modbus/commit/bd29c4749841b4540320e9e53b1b4ef33396721e))
+- close() always finishes cleanup and retrieves dead network task errors ([553d030](https://github.com/dewet22/givenergy-modbus/commit/553d0309d27aedf21727544c528732973a6db1eb))
+- take the writer before awaiting it in close() ([85ec417](https://github.com/dewet22/givenergy-modbus/commit/85ec417b02f0b92a3b65a5d181e2aa74698c489b))
+- resolve Plant.identity's source and firmware before detect() ([2859252](https://github.com/dewet22/givenergy-modbus/commit/2859252a1b9844eb77c996fbe9c542c4d86a49c6))
+- refuse the EMS's relayed zero bank before detect() too ([215d016](https://github.com/dewet22/givenergy-modbus/commit/215d016e74e5adb67d7438019f70df6190e60458))
+- scope the Gateway rate read and writes to GAAA0014 ([7d8289b](https://github.com/dewet22/givenergy-modbus/commit/7d8289b780b8a6490a845cb41a5414dc417534fc))
+- scope the Gateway's 10-slot map to GAAA0014 ([40ef066](https://github.com/dewet22/givenergy-modbus/commit/40ef0665cb1ed25402fab2287bcdc6dfaea7e274))
+
+### 🔒 Security
+
+- redact LAN-config broadcasts by content; captures fail closed ([d6ea554](https://github.com/dewet22/givenergy-modbus/commit/d6ea5547c9f0a2bbaa55be23c0beed6c99b37cc3))
+
+### 🔧 Maintenance
+
+- cover LanConfigBroadcast.decode_main_function's non-broadcast guard ([03411c6](https://github.com/dewet22/givenergy-modbus/commit/03411c6b3194d1390b5101ab9cce98f6db17d305))
+- cover close()'s queue drain and the slow-task reap path ([93310b0](https://github.com/dewet22/givenergy-modbus/commit/93310b0b400b89c9f29cc9a5f91ae6139b89ccbd))
+- cover close() with a queued entry lacking frame_sent and with no tx_queue ([40feb8b](https://github.com/dewet22/givenergy-modbus/commit/40feb8b164598339edd3d05202564eb704725b81))
+- say when it's safe to retry one_shot_command() writes ([95d98f6](https://github.com/dewet22/givenergy-modbus/commit/95d98f6d42ad6a5ef4168dc6a34ca1dc0a804348))
+- qualify write-retry safety and route installer resets correctly ([2fb86ae](https://github.com/dewet22/givenergy-modbus/commit/2fb86ae4f8544785d29de4175a2a0863858bf0b5))
+- say what battery_pending() does and doesn't tell you ([c86f508](https://github.com/dewet22/givenergy-modbus/commit/c86f508e3b3015b3af4d7a4604fab8c6eea22660))
+- cover identity/resolved_model for a DTC resolve_model can't map ([5c5c373](https://github.com/dewet22/givenergy-modbus/commit/5c5c373ef7e5af2ec01190ae09f74a84a3e52ea7))
+
 ## [2.17.0] - 2026-12-22
 
 ### ✨ Added
