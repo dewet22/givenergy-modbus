@@ -22,13 +22,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### 🐛 Fixed
 
-- zero every digit in bytes the capture redactor can't decode ([bd29c47](https://github.com/dewet22/givenergy-modbus/commit/bd29c4749841b4540320e9e53b1b4ef33396721e))
 - close() always finishes cleanup and retrieves dead network task errors ([553d030](https://github.com/dewet22/givenergy-modbus/commit/553d0309d27aedf21727544c528732973a6db1eb))
-- take the writer before awaiting it in close() ([85ec417](https://github.com/dewet22/givenergy-modbus/commit/85ec417b02f0b92a3b65a5d181e2aa74698c489b))
-- resolve Plant.identity's source and firmware before detect() ([2859252](https://github.com/dewet22/givenergy-modbus/commit/2859252a1b9844eb77c996fbe9c542c4d86a49c6))
-- refuse the EMS's relayed zero bank before detect() too ([215d016](https://github.com/dewet22/givenergy-modbus/commit/215d016e74e5adb67d7438019f70df6190e60458))
-- scope the Gateway rate read and writes to GAAA0014 ([7d8289b](https://github.com/dewet22/givenergy-modbus/commit/7d8289b780b8a6490a845cb41a5414dc417534fc))
-- scope the Gateway's 10-slot map to GAAA0014 ([40ef066](https://github.com/dewet22/givenergy-modbus/commit/40ef0665cb1ed25402fab2287bcdc6dfaea7e274))
 
 ### 🔒 Security
 
