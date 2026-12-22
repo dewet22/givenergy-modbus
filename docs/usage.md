@@ -306,6 +306,11 @@ writable until an owner confirms it. HR 111/112 read 0 on a Gateway, so use the 
 pair for its rate. The other HR(300-359) controls (export priority, EPS) are refused:
 there's no Gateway evidence for them yet.
 
+On firmware GAAA0014 the Gateway uses the 10-slot map (`plant.inverter.slot_map` is
+`EXTENDED_SLOTS`), so it has charge/discharge slots 1–10, charge slot 2 at HR 243/244, and
+per-slot target SOCs (`set_charge_slot_target_soc` / `set_discharge_slot_target_soc`). On other
+or unknown firmware it keeps the 2-slot map until an owner confirms the 10-slot block there.
+
 ## Available commands
 
 All commands live in `givenergy_modbus.client.commands` and return

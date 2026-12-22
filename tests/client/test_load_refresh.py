@@ -75,6 +75,8 @@ async def test_load_config_gateway_polls_hr300_on_gaaa0014(arm_fw, polls):
     with patch.object(client, "_execute_reads", new_callable=AsyncMock) as mock_exec:
         await client.load_config()
     assert (_hr(300, 60) in _reqs(mock_exec)) is polls
+    # 10-slot block (giv_tcp request 12), on the same firmware evidence (#444).
+    assert (_hr(240, 60) in _reqs(mock_exec)) is polls
 
 
 async def test_load_config_hybrid_gen1_at_0x11_no_hr300():

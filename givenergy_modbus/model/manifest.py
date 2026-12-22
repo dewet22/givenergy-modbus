@@ -267,7 +267,9 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
     # them at the same addresses. HYBRID_GEN3 only above ARM fw 302, where it uses the 10-slot
     # map (firmware gate below). Evidence: AIO captures at ARM 612/620 read plausible values
     # (hass#319), and GivTCP writes all of these in the field through britkat1980's fork (#440).
-    # Not ALL_IN_ONE_HYBRID / AIO_COMMERCIAL, whose layout is in question (giv_tcp#621).
+    # GATEWAY on the firmware where it is 10-slot (GAAA0014 captures read the targets in the
+    # documented layout, #444). Not ALL_IN_ONE_HYBRID / AIO_COMMERCIAL, whose layout is in
+    # question (giv_tcp#621).
     "has_slot_target_soc": frozenset(
         {
             Model.ALL_IN_ONE,
@@ -276,6 +278,7 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
             Model.HYBRID_GEN3,
             Model.HYBRID_3PH,
             Model.AC_3PH,
+            Model.GATEWAY,
         }
     ),
 }
@@ -321,6 +324,8 @@ _CAPABILITY_FIRMWARE_GATES: dict[str, dict[Model, range | None]] = {
         Model.HYBRID_GEN3: range(303, 1 << 16),
         Model.HYBRID_3PH: None,
         Model.AC_3PH: None,
+        # Follows the Gateway's 10-slot gate (GAAA0014, whose captures read the targets).
+        Model.GATEWAY: _GATEWAY_RATE_FIRMWARE,
     },
 }
 
@@ -356,18 +361,29 @@ def has_capability(name: str, model: Model | None, arm_fw: int | None = None) ->
 # is three-phase-decoded and always uses THREE_PHASE_SLOTS (never the literal
 # EXTENDED_SLOTS object) — but THREE_PHASE_SLOTS genuinely has 10 slot pairs too, so
 # it belongs in this CAPABILITY set regardless of which SlotMap object serves it.
+# GATEWAY: GivEnergy's register map (v4.1.6, "Ten stage charge and discharge time control",
+# HR 240-479) lists the 10-slot block on every model except AC 3.0 and Gen 1/2, and the
+# Gateway answers HR(240,60) in every gateway_gaaa0014 capture and GivTCP's shared Gateway
+# capture, in the documented layout (charge targets 100, discharge targets 4). GivTCP runs
+# Gateways on this map (#577). No Gateway slot write has been captured yet. Firmware-gated
+# to GAAA0014 (HR21 = 14), as its rate pair is: the captures are all that version, and
+# GAAA0013 is deployed (giv_tcp#723) with no evidence either way, so other firmware keeps the
+# 2-slot map it had (and the HR(240,60) read stays off) until an owner confirms the block.
 _EXTENDED_SLOT_MODELS: frozenset[Model] = frozenset(
     {Model.HYBRID_GEN4, Model.ALL_IN_ONE, Model.ALL_IN_ONE_HYBRID, Model.HYBRID_HV_GEN3}
 )
-_EXTENDED_SLOT_FIRMWARE_GATE: dict[Model, int] = {Model.HYBRID_GEN3: 302}
+_EXTENDED_SLOT_FIRMWARE_GATE: dict[Model, range] = {
+    Model.HYBRID_GEN3: range(303, 1 << 16),
+    Model.GATEWAY: _GATEWAY_RATE_FIRMWARE,  # GAAA0014 only, the same evidence as its rate pair
+}
 
 
 def has_extended_slots(model: Model, arm_fw: int | None = None) -> bool:
     """True if `model` (at this firmware) uses the extended 10-slot map (HR 240-299)."""
     if model in _EXTENDED_SLOT_MODELS:
         return True
-    threshold = _EXTENDED_SLOT_FIRMWARE_GATE.get(model)
-    return threshold is not None and arm_fw is not None and arm_fw > threshold
+    fw_range = _EXTENDED_SLOT_FIRMWARE_GATE.get(model)
+    return fw_range is not None and arm_fw is not None and arm_fw in fw_range
 
 
 @dataclass(frozen=True)
