@@ -1140,12 +1140,9 @@ class Plant(GivEnergyBaseModel):
         # the EMS's IR(0-59), and some replies read all zeros. An EMS in service never reports every
         # lifetime total as 0, so refuse such a reply and keep last-good. Runs before Pattern B,
         # which only catches it once a good bank is cached (and at WARNING — this is known).
-        caps = self.capabilities
         if (
             register_count >= 60
-            and caps is not None
-            and caps.is_ems
-            and device_address == caps.inverter_address
+            and self._may_be_ems_root(device_address)
             and EMS_LIFETIME_TOTAL_REGISTERS <= incoming.keys()
             and not any(incoming[r] for r in EMS_LIFETIME_TOTAL_REGISTERS)
         ):
@@ -1898,6 +1895,30 @@ class Plant(GivEnergyBaseModel):
     def pending_battery_addresses(self, *, now: datetime | None = None) -> list[int]:
         """Device addresses of batteries currently held awaiting confirmation; see :meth:`battery_pending`."""
         return sorted(addr for addr in self._splice_pending_baseline if self.battery_pending(addr, now=now))
+
+    def _may_be_ems_root(self, device_address: int) -> bool:
+        """True if ``device_address`` is (or, before detect(), may be) the root of an EMS plant.
+
+        Once detected, that is the capabilities' answer. Before, the relayed zero bank can still
+        arrive (#637), so the cached HR(0) decides: an EMS device type code counts. With no HR(0)
+        read yet the device is unknown and the guard doesn't apply; detect() reads HR(0) first,
+        so that window is the moment between connecting and the identity reply.
+        """
+        caps = self.capabilities
+        if caps is not None:
+            return caps.is_ems and device_address == caps.inverter_address
+        if device_address != 0x11:
+            return False
+        cache = self.register_caches.get(0x11)
+        dtc = cache.get(HR(0)) if cache is not None else None
+        if dtc is None:
+            return False
+        arm_fw = cache.get(HR(21)) if cache is not None else None
+        try:
+            model = resolve_model(dtc, arm_fw or 0)
+        except ValueError:
+            return False
+        return manifest.has_capability("is_ems", model)
 
     def _track_content_change(
         self,

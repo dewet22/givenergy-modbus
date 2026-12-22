@@ -300,6 +300,22 @@ def test_ems_reply_with_some_totals_zero_is_committed():
     assert plant.ems.e_grid_in_total == 28587.2
 
 
+def test_ems_zero_bank_refused_before_detect():
+    """A relayed zero bank arriving before detect() is refused too, so it can't stand in as fresh data."""
+    plant = Plant()
+    _feed_bank(plant, {0: 0x5001, 21: 1036}, device_address=0x11, reg_type="HR", base=0, count=60, received_at=_T0)
+    _feed_bank(plant, dict.fromkeys(range(60), 0), device_address=0x11, base=0, received_at=_T0)
+    assert plant.register_caches[0x11].get(IR(6)) is None
+
+
+def test_zero_bank_accepted_before_detect_on_an_inverter_dtc():
+    """Before detect(), the guard keys off the cached HR(0): an inverter's zero bank is accepted."""
+    plant = Plant()
+    _feed_bank(plant, {0: 0x2001, 21: 449}, device_address=0x11, reg_type="HR", base=0, count=60, received_at=_T0)
+    _feed_bank(plant, dict.fromkeys(range(60), 0), device_address=0x11, base=0, received_at=_T0)
+    assert plant.register_caches[0x11].get(IR(6)) == 0
+
+
 def test_non_ems_ir0_zero_guard_not_applied():
     """The EMS guard is EMS-only: an inverter's first all-zero IR(0,60) keeps its existing handling."""
     plant = Plant()
