@@ -253,8 +253,10 @@ CAPABILITIES: dict[str, frozenset[Model]] = {
 
 # ARM firmware range on which HYBRID_GEN3 battery pause is trusted, for both the read
 # (polls_hr300_for_pause) and the writes (battery_pause_write_registers()). Evidence is one
-# unit on fw 316 (#446), so exactly 316. Widen only when an owner on another version
-# confirms that HR(300,60) answers: if it doesn't, every load_config() fails (#162).
+# unit on fw 316 (#446), so exactly 316. Widening admits writes as well as the poll, so
+# widen only when an owner on another version confirms that HR(300,60) answers (if it
+# doesn't, every load_config() fails, #162), that pause mode takes effect, and that the
+# slot registers read back after a write.
 _HYBRID_GEN3_PAUSE_FIRMWARE = range(316, 317)
 
 # Capabilities that also need a known ARM firmware in range; all others depend on the
