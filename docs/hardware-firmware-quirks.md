@@ -48,7 +48,8 @@ and reading it back shows a value that isn't a time slot.
 
 **Evidence.** A HYBRID_GEN3 on 10-slot firmware answers a write to HR31/32 with an error
 response (britkat1980/giv_tcp#619). On both All-in-One captures (ARM 612 and 620), HR31/32
-read `1` / `0` while HR243/244 held a real slot (`0` / `2240`, 00:00–22:40 on ARM 612). The
+read `1` / `0`, which isn't a slot. HR243/244 held a real window on ARM 612 (`0` / `2240`,
+00:00–22:40) and read `0` / `0` on ARM 620, so only the 612 capture tells the pairs apart. The
 async fork wrote charge slot 2 at HR243/244, next to its target SOC at HR245, and HR243/244
 is writable in the GivEnergy app's register surface. Discharge slot 2 has no equivalent
 evidence: the fork kept writing HR44/45 and nothing contradicts it.

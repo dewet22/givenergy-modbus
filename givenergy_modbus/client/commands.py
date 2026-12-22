@@ -818,10 +818,10 @@ def _slot_target_soc(discharge: bool, idx: int, target_soc: int, slot_map: SlotM
     client's write gate further limits them to models with capture evidence
     (manifest ``has_slot_target_soc``: All-in-One only).
 
-    Slot 2 caveat: it is unverified which time window HR245/HR275 governs. The app
-    labels both HR31/32 and HR243/244 "AC Charge 2 Start/End Time", the two pairs hold
-    different values on a captured AIO, and set_charge_slot(2, ...) writes HR31/32. The
-    discharge side writes HR44/45 ("DC Discharge 2"); HR273/274 are undecoded.
+    Slot 2: on the 10-slot map charge slot 2 is HR243/244 (giv_tcp#619), so HR245 sits
+    with the window set_charge_slot(2, ...) writes. The discharge side is still open:
+    set_discharge_slot(2, ...) writes HR44/45 ("DC Discharge 2"), and it is unverified
+    whether HR275 governs that window or the undecoded HR273/274 (#451).
     """
     label = "Discharge" if discharge else "Charge"
     if slot_map is not EXTENDED_SLOTS:
