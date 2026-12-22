@@ -69,6 +69,27 @@ Direction = Literal["rx", "tx"]
 # MBAP start marker used by the framer to locate frames within a byte stream.
 _FRAME_MARKER = bytes.fromhex("59590001")
 
+# Fail-closed scrub for capture bytes the FrameRedactor can't decode (undecodable frames,
+# inter-frame garbage, a partial frame at stream end). Those bytes have no type to redact
+# by, so every ASCII digit is zeroed, which keeps the byte length and frames well formed.
+# Zeroing digits rather than matching serial- or IP-shaped tokens means a damaged separator
+# or a frame boundary cutting through a token can't leave one intact. An undecodable
+# LAN-config broadcast leaked a dongle serial and its IPs (britkat1980/giv_tcp#668).
+_SCRUB_DIGIT_RE = re.compile(rb"\d")
+
+
+# MBAP header kept verbatim when scrubbing something that starts with a frame marker:
+# marker[4] + length[2] + unit id[1] + function code[1]. Its bytes can fall in 0x30-0x39, and
+# zeroing them would corrupt the frame's structure.
+_MBAP_HEADER_LEN = 8
+
+
+def _scrub_undecoded(data: bytes) -> bytes:
+    """Zero every ASCII digit in bytes the redactor couldn't decode, sparing a leading MBAP header."""
+    head = data[:_MBAP_HEADER_LEN] if data.startswith(_FRAME_MARKER) else b""
+    return head + _SCRUB_DIGIT_RE.sub(b"0", data[len(head) :])
+
+
 # Floor for the "producer hasn't sent our frame yet" safety-net timeout. The actual wait
 # also scales with the queue backlog (see send_request_and_await_response); this floor keeps
 # it sane when the queue is idle. Module-level so tests can shrink it.
@@ -98,8 +119,10 @@ class FrameRedactor:
     and re-encodes with a freshly-computed CRC.
 
     Any bytes that cannot be decoded — ``InvalidFrame`` results, inter-frame garbage,
-    or a partial frame held at stream end — are emitted **intact** (not mangled) with
-    a log message.  Nothing on the wire is ever dropped: the capture is always complete.
+    or a partial frame held at stream end — fail closed: they are emitted with every
+    ASCII digit zeroed (``_scrub_undecoded``), which keeps their length, and a log
+    message. Nothing on the wire is ever dropped: the
+    capture is always complete.
 
     Not thread-safe; use one instance per capture direction.
 
@@ -117,11 +140,11 @@ class FrameRedactor:
         return self._process()
 
     def flush(self) -> bytes:
-        """Emit any remaining buffered bytes intact and reset. Call at stream end."""
-        tail = self._buf
+        """Emit any remaining buffered bytes (scrubbed) and reset. Call at stream end."""
+        tail = _scrub_undecoded(self._buf)
         self._buf = b""
         if tail:
-            _logger.debug("FrameRedactor flushing %db of incomplete/trailing bytes intact", len(tail))
+            _logger.debug("FrameRedactor flushing %db of incomplete/trailing bytes scrubbed", len(tail))
         return tail
 
     def _process(self) -> bytes:
@@ -130,17 +153,17 @@ class FrameRedactor:
             marker_pos = self._buf.find(_FRAME_MARKER)
             if marker_pos < 0:
                 # No frame marker in buffer — keep the last 3 bytes (a split marker
-                # could arrive next chunk) and emit the rest intact.
+                # could arrive next chunk) and emit the rest scrubbed.
                 keep = len(_FRAME_MARKER) - 1
                 if len(self._buf) > keep:
-                    garbage, self._buf = self._buf[:-keep], self._buf[-keep:]
-                    _logger.debug("FrameRedactor: %db pre-marker garbage emitted intact", len(garbage))
+                    garbage, self._buf = _scrub_undecoded(self._buf[:-keep]), self._buf[-keep:]
+                    _logger.debug("FrameRedactor: %db pre-marker garbage emitted scrubbed", len(garbage))
                     out += garbage
                 break
             if marker_pos > 0:
-                # Garbage before the marker — emit intact.
-                garbage, self._buf = self._buf[:marker_pos], self._buf[marker_pos:]
-                _logger.debug("FrameRedactor: %db inter-frame garbage emitted intact", len(garbage))
+                # Garbage before the marker — emit scrubbed.
+                garbage, self._buf = _scrub_undecoded(self._buf[:marker_pos]), self._buf[marker_pos:]
+                _logger.debug("FrameRedactor: %db inter-frame garbage emitted scrubbed", len(garbage))
                 out += garbage
                 continue
             # Marker is at position 0. Read the length field to know frame size.
@@ -150,11 +173,11 @@ class FrameRedactor:
             if hdr_len > 300:
                 # A real frame's MBAP length never exceeds ~300 (60-register cap). A larger
                 # value means this marker is a false positive (random bytes that happen to
-                # match) — emit it intact as garbage and resume scanning, rather than buffering
+                # match) — emit it as garbage and resume scanning, rather than buffering
                 # up to ~64 KB for a frame that will never complete. Mirrors framer.py's guard.
                 skip = len(_FRAME_MARKER)
                 garbage, self._buf = self._buf[:skip], self._buf[skip:]
-                _logger.debug("FrameRedactor: false marker (len=0x%04x), %db emitted intact", hdr_len, len(garbage))
+                _logger.debug("FrameRedactor: false marker (len=0x%04x), %db emitted", hdr_len, len(garbage))
                 out += garbage
                 continue
             frame_len = 6 + hdr_len
@@ -173,14 +196,14 @@ class FrameRedactor:
 
         # TX frames are ClientOutgoingMessage (requests); RX frames are
         # ClientIncomingMessage (responses/heartbeats).  Using the wrong decoder
-        # silently falls through to intact-passthrough, leaking the adapter serial
-        # in every captured request.  Pass the right decoder by direction.
+        # silently falls through to the undecodable path, which only digit-scrubs
+        # rather than redacting by type.  Pass the right decoder by direction.
         decoder_class = ClientOutgoingMessage if self._direction == "tx" else ClientIncomingMessage
         try:
             pdu = decoder_class.decode_bytes(frame)
         except Exception:
-            _logger.warning("FrameRedactor: undecodable frame (%db) emitted intact", len(frame))
-            return frame
+            _logger.warning("FrameRedactor: undecodable frame (%db) emitted scrubbed", len(frame))
+            return _scrub_undecoded(frame)
 
         # LanConfigBroadcast: delegate to its own redact() — handles serial + IPs
         if isinstance(pdu, LanConfigBroadcast):
@@ -1519,9 +1542,10 @@ class Client:
         serial-bearing fields (envelope serials, C.serial-tagged register values,
         LAN-config IPs) are zeroed by type, and the frame is re-encoded with a
         freshly-computed CRC. Frames that cannot be decoded (unknown function codes,
-        malformed/truncated frames) are emitted intact with a log message — they are
-        never dropped or mangled. The sink sees complete frames (one call per
-        complete frame) rather than raw socket chunks.
+        malformed/truncated frames) fail closed: every ASCII digit in them is zeroed,
+        keeping the frame's length, and a message is logged — they are never dropped.
+        The sink sees complete frames (one call per complete frame) rather than raw
+        socket chunks.
 
         Runs alongside the normal refresh loop — does not suspend reads or writes,
         just tees a copy of each frame to *sink*. Only one capture may run on a
