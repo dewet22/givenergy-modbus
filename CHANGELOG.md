@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.18.1] - 2026-12-23
+
+### 🐛 Fixed
+
+- let per-slot target SOCs go down to 0% ([148edee](https://github.com/dewet22/givenergy-modbus/commit/148edeec18d9c5dda3d5c3483ed9f7f55e5648cc))
+
+### 🔧 Maintenance
+
+- drop six redundant Fixed entries from the 2.18.0 changelog ([e932abe](https://github.com/dewet22/givenergy-modbus/commit/e932abed2ed959d8fe47c456bd1d618118f44c1d))
+
 ## [2.18.0] - 2026-12-22
 
 ### ✨ Added
