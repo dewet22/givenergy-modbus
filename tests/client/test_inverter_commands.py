@@ -713,15 +713,16 @@ def test_slot_target_soc_refused_on_undetected_three_phase(method):
 
 
 @pytest.mark.parametrize("fn", [commands.set_charge_slot_target_soc, commands.set_discharge_slot_target_soc])
-@pytest.mark.parametrize(("idx", "soc"), [(0, 50), (11, 50), (1, 3), (1, 0), (1, 101)])
+@pytest.mark.parametrize(("idx", "soc"), [(0, 50), (11, 50), (1, -1), (1, 101)])
 def test_slot_target_soc_bounds(fn, idx, soc):
     with pytest.raises(ValueError):
         fn(idx, soc, EXTENDED_SLOTS)
 
 
 @pytest.mark.parametrize("fn", [commands.set_charge_slot_target_soc, commands.set_discharge_slot_target_soc])
-@pytest.mark.parametrize("soc", [4, 100])
+@pytest.mark.parametrize("soc", [0, 3, 100])
 def test_slot_target_soc_accepts_range_ends(fn, soc):
+    """0-100: never-set slots read 0, the app sets 0, GE's map gives 0~100 (hass#319)."""
     request = fn(1, soc, EXTENDED_SLOTS)[0]
     assert request.value == soc
     request.encode()
