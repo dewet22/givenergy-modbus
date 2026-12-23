@@ -1751,7 +1751,7 @@ wipe all installer configuration irreversibly.</p>
 <tr>
 <td>242, 245, … 269</td>
 <td><code>charge_target_soc_1</code> … <code>_10</code></td>
-<td>Per-slot target SOC (HR 242 + 3k), 4–100 %. 10-slot single-phase models and <code>HYBRID_3PH</code> / <code>AC_3PH</code> only</td>
+<td>Per-slot target SOC (HR 242 + 3k), 0–100 %; never-set slots read 0, and what 0 does isn't confirmed. 10-slot single-phase models and <code>HYBRID_3PH</code> / <code>AC_3PH</code> only</td>
 </tr>
 </tbody>
 </table>
@@ -1818,7 +1818,7 @@ wipe all installer configuration irreversibly.</p>
 <tr>
 <td>272, 275, … 299</td>
 <td><code>discharge_target_soc_1</code> … <code>_10</code></td>
-<td>Per-slot target SOC (HR 272 + 3k), 4–100 %. 10-slot single-phase models and <code>HYBRID_3PH</code> / <code>AC_3PH</code> only; slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified (#451)</td>
+<td>Per-slot target SOC (HR 272 + 3k), 0–100 % (the app's lower bound is 4; below the HR 110 reserve, the reserve is expected to hold, unconfirmed). 10-slot single-phase models and <code>HYBRID_3PH</code> / <code>AC_3PH</code> only; slot 2's governing time window (HR44/45 vs the undecoded HR273/274) unverified (#451)</td>
 </tr>
 </tbody>
 </table>

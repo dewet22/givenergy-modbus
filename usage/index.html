@@ -1927,12 +1927,12 @@ case-by-case.</p>
 </tr>
 <tr>
 <td><code>set_charge_slot_target_soc(idx, soc, slot_map)</code></td>
-<td>Target SOC (4–100%) of charge slot <code>idx</code> — 10-slot models and <code>HYBRID_3PH</code>/<code>AC_3PH</code> (HR 242 + 3(idx−1)); 2-slot models use <code>set_charge_target_soc</code></td>
+<td>Target SOC (0–100%) of charge slot <code>idx</code> — 10-slot models and <code>HYBRID_3PH</code>/<code>AC_3PH</code> (HR 242 + 3(idx−1)); 2-slot models use <code>set_charge_target_soc</code></td>
 <td></td>
 </tr>
 <tr>
 <td><code>set_discharge_slot_target_soc(idx, soc, slot_map)</code></td>
-<td>Target SOC (4–100%) of discharge slot <code>idx</code> — 10-slot models and <code>HYBRID_3PH</code>/<code>AC_3PH</code> (HR 272 + 3(idx−1)); slot 2's governing time window unverified (#451)</td>
+<td>Target SOC (0–100%) of discharge slot <code>idx</code> — 10-slot models and <code>HYBRID_3PH</code>/<code>AC_3PH</code> (HR 272 + 3(idx−1)); slot 2's governing time window unverified (#451)</td>
 <td></td>
 </tr>
 <tr>
