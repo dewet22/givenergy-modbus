@@ -836,29 +836,33 @@ def _slot_target_soc(discharge: bool, idx: int, target_soc: int, slot_map: SlotM
         raise ValueError(f"{label} slot target SOCs aren't available on this slot map (2-slot models use HR 116)")
     if not 1 <= idx <= len(targets):
         raise ValueError(f"{label} slot index ({idx}) must be in [1-{len(targets)}] for the given slot map")
-    if not 4 <= target_soc <= 100:
-        raise ValueError(f"{label} slot {idx} target SOC ({target_soc}) must be in [4-100]%")
+    # 0-100: GE's register map gives 0~100, the app lets owners set 0, and never-set slots read 0
+    # (hass#319). What 0 does isn't confirmed; the firmware rejects values a model doesn't take.
+    if not 0 <= target_soc <= 100:
+        raise ValueError(f"{label} slot {idx} target SOC ({target_soc}) must be in [0-100]%")
     return [WriteHoldingRegisterRequest(targets[idx - 1], target_soc)]
 
 
 def set_charge_slot_target_soc(idx: int, target_soc: int, slot_map: SlotMap) -> list[TransparentRequest]:
-    """Set the target SOC (4-100) of charge slot ``idx`` (1-based) on a 10-slot model.
+    """Set the target SOC (0-100) of charge slot ``idx`` (1-based) on a 10-slot model.
 
     HR 242 + 3(idx-1), resolved from ``slot_map``; read back as ``charge_target_soc_{idx}``
     on single-phase 10-slot models (three-phase doesn't poll HR(240,60) yet, so there's no
     read-back there). Raises ValueError on a slot map without per-slot targets (2-slot
-    models: use :func:`set_charge_target_soc`).
+    models: use :func:`set_charge_target_soc`). 0 is what never-set slots read; what it does
+    when written isn't confirmed.
     """
     return _slot_target_soc(False, idx, target_soc, slot_map)
 
 
 def set_discharge_slot_target_soc(idx: int, target_soc: int, slot_map: SlotMap) -> list[TransparentRequest]:
-    """Set the target SOC (4-100) of discharge slot ``idx`` (1-based) on a 10-slot model.
+    """Set the target SOC (0-100) of discharge slot ``idx`` (1-based) on a 10-slot model.
 
     HR 272 + 3(idx-1), resolved from ``slot_map``; read back as ``discharge_target_soc_{idx}``.
     Raises ValueError on a slot map without per-slot targets. Slot 2 is unverified:
     set_discharge_slot(2, ...) writes HR44/45, and it isn't known whether HR275 governs that
-    window or the undecoded HR273/274 (#451).
+    window or the undecoded HR273/274 (#451). The app sets 4% as the lower bound here; below
+    the battery reserve (HR 110), the reserve is expected to hold, but that isn't confirmed.
     """
     return _slot_target_soc(True, idx, target_soc, slot_map)
 
@@ -1715,12 +1719,12 @@ class _InverterCommands:
             raise ValueError(f"Slot SOC targets are not supported on {label} inverters")
 
     def set_charge_slot_target_soc(self, idx: int, target_soc: int) -> list[TransparentRequest]:
-        """Set the target SOC (4-100) of charge slot ``idx`` (1-based); has_slot_target_soc models."""
+        """Set the target SOC (0-100) of charge slot ``idx`` (1-based); has_slot_target_soc models."""
         self._require_slot_target_soc()
         return set_charge_slot_target_soc(idx, target_soc, self.slot_map)
 
     def set_discharge_slot_target_soc(self, idx: int, target_soc: int) -> list[TransparentRequest]:
-        """Set the target SOC (4-100) of discharge slot ``idx`` (1-based); has_slot_target_soc models."""
+        """Set the target SOC (0-100) of discharge slot ``idx`` (1-based); has_slot_target_soc models."""
         self._require_slot_target_soc()
         return set_discharge_slot_target_soc(idx, target_soc, self.slot_map)
 

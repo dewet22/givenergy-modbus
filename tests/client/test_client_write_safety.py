@@ -1145,7 +1145,7 @@ async def test_two_slot_model_rejects_slot_target_registers():
         await client.one_shot_command([WriteHoldingRegisterRequest(242, 80)], dry_run=True)
 
 
-@pytest.mark.parametrize(("idx", "soc"), [(0, 50), (11, 50), (1, 3), (1, 101), (True, 50), (1, 50.5)])
+@pytest.mark.parametrize(("idx", "soc"), [(0, 50), (11, 50), (1, -1), (1, 101), (True, 50), (1, 50.5)])
 def test_slot_target_soc_bounds(idx, soc):
     from givenergy_modbus.client.commands import set_charge_slot_target_soc, set_discharge_slot_target_soc
     from givenergy_modbus.model.slot_map import EXTENDED_SLOTS
